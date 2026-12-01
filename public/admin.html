@@ -13,21 +13,32 @@
 <button id="imp">Match and approve</button><div id="impout"></div>
 <h2>Step 2: Review the rest</h2>
 <div class="tabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
+<input id="find" type="search" placeholder="Find by transaction ID">
+<button id="findbtn" class="sec">Find</button>
 <div id="list"></div></div>
 <script>
 const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',st='pending';
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
 async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'application/json','x-admin-key':key}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let rowsCache=[];
+function cardEl(r){const c=el('div',null,'card');c.append(el('b','Name: '+r.name),el('div','Category: '+(r.category||'')),el('div','Institution: '+(r.institution||'')),el('div','City: '+(r.city||'')),el('div','Mobile: '+r.mobile),el('div','Payment method: '+(r.method||'')),el('div','Transaction ID: '+r.txn_id),el('div','Registration code: '+r.code+(r.used_at?' · ENTERED':'')),el('div','Fee: Rs '+r.fee+' ('+r.period+')'));
+ if(r.matched_line)c.append(el('div','Matched: '+r.matched_line));
+ if(st==='rejected'&&r.note)c.append(el('div','Rejection reason: '+r.note));
+ const row=el('div',null,'row');
+ if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
+ if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
+ c.append(row);return c}
+function showRows(rows){const L=$('#list');L.textContent='';if(!rows.length)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
 async function load(){try{const d=await api('/api/admin/list?status='+st);$('#login').hidden=true;$('#app').hidden=false;
  $('#counts').textContent=d.counts.map(c=>c.status+': '+c.n+' (Rs '+(c.total||0)+')').join('  |  ');
- const L=$('#list');L.textContent='';if(!d.rows.length)L.append(el('p','Nothing here.','hint'));
- d.rows.forEach(r=>{const c=el('div',null,'card');c.append(el('b','Name: '+r.name),el('div','Category: '+(r.category||'')),el('div','Institution: '+(r.institution||'')),el('div','City: '+(r.city||'')),el('div','Mobile: '+r.mobile),el('div','Payment method: '+(r.method||'')),el('div','Transaction ID: '+r.txn_id),el('div','Registration code: '+r.code+(r.used_at?' · ENTERED':'')),el('div','Fee: Rs '+r.fee+' ('+r.period+')'));
-  if(r.matched_line)c.append(el('div','Matched: '+r.matched_line));
-  if(st==='rejected'&&r.note)c.append(el('div','Rejection reason: '+r.note));
-  const row=el('div',null,'row');
-  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
-  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
-  c.append(row);L.append(c)})}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+ rowsCache=d.rows;showRows(d.rows)}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+$('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();return}
+ if(st!=='pending'){st='pending';document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.s==='pending'));await load()}
+ const r=rowsCache.find(r=>norm(r.txn_id)===q);const L=$('#list');L.textContent='';
+ if(!r){L.append(el('p','No pending student with this transaction ID.','hint'));return}
+ L.append(cardEl(r))};
+$('#find').onkeydown=e=>{if(e.key==='Enter')$('#findbtn').click()};
 async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action})});load()}
 $('#in').onclick=()=>{key=$('#key').value;sessionStorage.setItem('k',key);load()};
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
