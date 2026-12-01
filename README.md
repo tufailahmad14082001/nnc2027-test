@@ -80,3 +80,9 @@ Deploy to a NEW project (nnc2027-test) first. Do not overwrite your live site un
   - This package is only the registration flow — it has no public website
     pages (no home, about, agenda, speakers). Do not replace the live site
     with it.
+
+## Backup and confirmation email
+
+- **Backup:** the Finance dashboard has a "Download backup (CSV)" button (GET /api/admin/export, admin key required). It downloads every registration — pending, approved and rejected — as a CSV. Download it regularly and keep a copy; the database itself saves every registration the second it happens.
+- **Duplicate mobile:** a mobile number that already has a pending or approved registration cannot register again (409 "This mobile number is already registered."). After a rejection the same mobile may register again.
+- **Confirmation email:** when finance approves a student, the system sends a confirmation email to the email the student gave at registration — but only when email is configured. Setup: create a free account at resend.com, add an API key as the Cloudflare secret RESEND_API_KEY, and set EMAIL_FROM to a verified sender address (for testing, Resend's onboarding@resend.dev only delivers to the Resend account owner's inbox). Until those two secrets are set, approvals work normally and the email is skipped.

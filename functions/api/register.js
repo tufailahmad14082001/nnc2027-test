@@ -20,6 +20,8 @@ export async function onRequestPost({ request, env }) {
   if (!GEN.includes(f.gender)) return json({ error: 'Select gender.' }, 400);
   if (txn.length < 6 || txn.length > 30) return json({ error: 'Transaction ID looks wrong. Copy it exactly from your receipt.' }, 400);
   if (!b.consent) return json({ error: 'Please tick the confirmation box.' }, 400);
+  const dup = await env.DB.prepare("SELECT id FROM registrations WHERE mobile=? AND status!='rejected'").bind(f.mobile).first();
+  if (dup) return json({ error: 'This mobile number is already registered.' }, 409);
   const { fee, period } = feeFor(env, f.category);
   const code = 'NNC27-' + rand(10);
   try {
