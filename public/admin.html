@@ -23,7 +23,8 @@
 <button type="button" class="src" data-src="bank"><b>Bank</b><small>CSV file</small></button></div>
 <div id="srcinfo"></div>
 <textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
-<input id="file" type="file" accept=".csv,.txt" style="margin-top:8px">
+<input id="file" type="file" accept=".csv,.txt,.pdf" style="margin-top:8px">
+<pre id="pdfprev" class="example" hidden></pre>
 <button id="imp">Match and approve</button><div id="impout"></div></div>
 <div id="tab-backup" hidden>
 <h2>Backup</h2>
@@ -69,12 +70,35 @@ $('#export').onclick=async()=>{try{const r=await fetch('/api/admin/export',{head
 async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action})});load()}
 $('#in').onclick=()=>{key=$('#key').value;sessionStorage.setItem('k',key);load()};
 document.querySelectorAll('#statustabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
-$('#file').onchange=async e=>{if(e.target.files[0])$('#csv').value=await e.target.files[0].text()};
+async function pdfText(file){
+ if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='/vendor/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF reader failed to load.'));document.head.append(s)})}
+ pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+ const pages=[];
+ for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();pages.push(...pageLines(tc))}
+ return pages.join('\n')}
+function pageLines(tc){
+ const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],str:i.str}));
+ items.sort((a,b)=>b.y-a.y||a.x-b.x);
+ const lines=[];let cur=[],lastY=null;
+ for(const it of items){if(lastY===null||Math.abs(it.y-lastY)<=2){cur.push(it)}else{lines.push(cur);cur=[it]}lastY=it.y}
+ if(cur.length)lines.push(cur);
+ return lines.map(l=>l.sort((a,b)=>a.x-b.x).map(p=>p.str).join(' '))}
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const o=$('#impout');o.textContent='';$('#pdfprev').hidden=true;
+ if(/\.pdf$/i.test(f.name)){try{const txt=await pdfText(f);
+   if(!txt.trim()){o.append(el('div','This PDF has no readable text — it may be a scanned image. Please use the Find box on the Students tab to approve this student instead.','msg err'));return}
+   $('#csv').value=txt;
+   const lines=txt.split('\n').filter(l=>l.trim());
+   const pv=$('#pdfprev');pv.hidden=false;pv.textContent=lines.slice(0,8).join('\n')+(lines.length>8?'\n… ('+lines.length+' lines read)':'');
+   setStep(3);
+  }catch(err){o.append(el('div','Could not read this PDF. Please use the Find box on the Students tab to approve this student instead.','msg err'))}}
+ else{$('#csv').value=await f.text()}};
 $('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});
  const m=el('div',null,'msg good');m.append(el('b','Approved: '+d.approved.length+'  ·  Not matched: '+d.left.length));d.approved.forEach(a=>m.append(el('small',a.name+' ← '+a.line)));o.append(m);load()}catch(e){o.append(el('div',e.message,'msg err'))}};
 const SRC={
- easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
- jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
+ easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.','Tip: you can also download the e-statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
+ jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.','Tip: you can also download the statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
  bank:{title:'Bank statement (CSV)',steps:['Choose source','Download CSV','Upload & match'],how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],rows:[['Date','01 Dec 2026'],['Description','IBFT 59096781046 Ayesha Khan'],['Amount','Rs 500'],['Balance','Rs 12,500']]}};
 function setStep(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('on',i<n))}
 function showSrc(k){document.querySelectorAll('.src').forEach(x=>x.classList.toggle('on',x.dataset.src===k));
