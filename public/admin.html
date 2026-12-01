@@ -73,16 +73,16 @@ $('#file').onchange=async e=>{if(e.target.files[0])$('#csv').value=await e.targe
 $('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});
  const m=el('div',null,'msg good');m.append(el('b','Approved: '+d.approved.length+'  ·  Not matched: '+d.left.length));d.approved.forEach(a=>m.append(el('small',a.name+' ← '+a.line)));o.append(m);load()}catch(e){o.append(el('div',e.message,'msg err'))}};
 const SRC={
- easypaisa:{title:'Easypaisa receipt',how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
- jazzcash:{title:'JazzCash receipt',how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
- bank:{title:'Bank statement (CSV)',how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],csv:'01 Dec 2026, IBFT 59096781046 Ayesha Khan, 500.00'}};
+ easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
+ jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
+ bank:{title:'Bank statement (CSV)',steps:['Choose source','Download CSV','Upload & match'],how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],rows:[['Date','01 Dec 2026'],['Description','IBFT 59096781046 Ayesha Khan'],['Amount','Rs 500'],['Balance','Rs 12,500']]}};
 function setStep(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('on',i<n))}
 function showSrc(k){document.querySelectorAll('.src').forEach(x=>x.classList.toggle('on',x.dataset.src===k));
  const s=SRC[k],w=$('#srcinfo');w.textContent='';
+ document.querySelectorAll('.steps span').forEach((sp,i)=>{sp.textContent=s.steps[i]});
  const t=el('div',s.title,'srctitle');w.append(t);
  const ol=document.createElement('ol');ol.className='howto';s.how.forEach(h=>{const li=document.createElement('li');li.textContent=h;ol.append(li)});w.append(ol);
- if(s.rows){const r=el('div',null,'receipt');s.rows.forEach(p=>{const row=el('div',null,'rrow');row.append(el('span',p[0]),el('b',p[1]));r.append(row)});w.append(r)}
- if(s.csv)w.append(el('pre',s.csv,'example'))}
+ if(s.rows){const r=el('div',null,'receipt');s.rows.forEach(p=>{const row=el('div',null,'rrow');row.append(el('span',p[0]),el('b',p[1]));r.append(row)});w.append(r)}}
 document.querySelectorAll('.src').forEach(b=>b.onclick=()=>{showSrc(b.dataset.src);setStep(2)});
 $('#csv').addEventListener('focus',()=>setStep(3));
 showSrc('easypaisa');
