@@ -5,6 +5,7 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 # Deployed: Pages project nnc2027-test (GitHub-connected, auto-deploy from main).
+# Source reconnected via API 2026-12-01 to re-install the GitHub webhook.
 # TEST database — deliberately a DIFFERENT name from the live site's nnc2027-db,
 # so this test project can never touch live registrations. Create it with:
 #   wrangler d1 create nnc2027-test-db
