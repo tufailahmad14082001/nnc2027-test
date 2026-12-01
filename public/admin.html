@@ -1,10 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main>
+<meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main class="dash">
 <h1>Finance dashboard</h1>
+<p class="sub">National Nurses Convention 2027 · Test system</p>
 <div id="login"><label for="key">Admin key</label><input id="key" type="password"><button id="in">Open</button></div>
 <div id="app" hidden>
-<div id="counts" class="hint"></div>
+<div class="stats">
+<div class="stat ok"><span>Approved</span><b id="st-appr">–</b><small id="st-appr-rs"></small></div>
+<div class="stat warn"><span>Pending</span><b id="st-pend">–</b><small id="st-pend-rs"></small></div>
+<div class="stat bad"><span>Rejected</span><b id="st-rej">–</b><small id="st-rej-rs"></small></div></div>
 <div class="tabs" id="maintabs"><button data-t="students" class="on">Students</button><button data-t="statement">Statement</button><button data-t="backup">Backup</button></div>
 <div id="tab-students">
 <div class="tabs" id="statustabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
@@ -12,19 +16,19 @@
 <button id="findbtn" class="sec">Find</button>
 <div id="list"></div></div>
 <div id="tab-statement" hidden>
-<h2>Match payments from statement</h2>
-<p class="hint">Copy the transactions from your Easypaisa, JazzCash or bank statement (or upload the CSV file). A student is approved when their transaction ID and exact fee appear in the same transaction — they can be on different lines.</p>
+<div class="steps"><span data-n="1" class="on">Choose source</span><span data-n="2">Copy from app</span><span data-n="3">Paste &amp; match</span></div>
+<div class="srcs">
+<button type="button" class="src on" data-src="easypaisa"><b>Easypaisa</b><small>App receipt</small></button>
+<button type="button" class="src" data-src="jazzcash"><b>JazzCash</b><small>App receipt</small></button>
+<button type="button" class="src" data-src="bank"><b>Bank</b><small>CSV file</small></button></div>
+<div id="srcinfo"></div>
 <textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
-<p class="hint">Example — copy from your app like this:</p>
-<pre class="example">Easypaisa
-Transaction ID: TEST-1001
-Amount: Rs 300</pre>
 <input id="file" type="file" accept=".csv,.txt" style="margin-top:8px">
 <button id="imp">Match and approve</button><div id="impout"></div></div>
 <div id="tab-backup" hidden>
 <h2>Backup</h2>
-<p class="hint">Download the full list of every registration — pending, approved and rejected — as a CSV file. Keep a copy off this system.</p>
-<button id="export" class="sec">Download backup (CSV)</button></div></div>
+<p class="hint">Download the full list of every registration — pending, approved and rejected — as a CSV file you can open in Excel. Keep a copy off this system.</p>
+<button id="export">Download backup (CSV)</button></div></div>
 <script>
 const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',st='pending';
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
@@ -32,8 +36,15 @@ async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'
 const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 let rowsCache=[];
 function field(label,val,wide){const d=el('div',null,'field'+(wide?' wide':''));d.append(el('span',label),el('b',val));return d}
-function cardEl(r){const c=el('div',null,'card');const g=el('div',null,'fields');
- g.append(field('Name',r.name,true),field('Category',r.category||''),field('City',r.city||''),field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
+function initials(name){return String(name||'?').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
+function cardEl(r){const c=el('div',null,'card');
+ const p=el('div',null,'profile');
+ p.append(el('div',initials(r.name),'avatar'));
+ const who=el('div',null,'who');who.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));p.append(who);
+ p.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
+ c.append(p);
+ const g=el('div',null,'fields');
+ g.append(field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
  c.append(g);
  if(r.matched_line)c.append(field('Matched',r.matched_line,true));
  if(st==='rejected'&&r.note)c.append(field('Rejection reason',r.note,true));
@@ -43,7 +54,9 @@ function cardEl(r){const c=el('div',null,'card');const g=el('div',null,'fields')
  c.append(row);return c}
 function showRows(rows){const L=$('#list');L.textContent='';if(!rows.length)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
 async function load(){try{const d=await api('/api/admin/list?status='+st);$('#login').hidden=true;$('#app').hidden=false;
- $('#counts').textContent=d.counts.map(c=>c.status+': '+c.n+' (Rs '+(c.total||0)+')').join('  |  ');
+ const C={};d.counts.forEach(x=>C[x.status]=x);
+ const set=(n,rs,v)=>{$(n).textContent=v? v.n:0;$(rs).textContent='Rs '+((v&&v.total)||0)};
+ set('#st-appr','#st-appr-rs',C.approved);set('#st-pend','#st-pend-rs',C.pending);set('#st-rej','#st-rej-rs',C.rejected);
  rowsCache=d.rows;showRows(d.rows)}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
 document.querySelectorAll('#maintabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#maintabs button').forEach(x=>x.classList.toggle('on',x===b));['students','statement','backup'].forEach(t=>document.getElementById('tab-'+t).hidden=t!==b.dataset.t);if(b.dataset.t==='students')load()});
 $('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();return}
@@ -59,5 +72,19 @@ document.querySelectorAll('#statustabs button').forEach(b=>b.onclick=()=>{st=b.d
 $('#file').onchange=async e=>{if(e.target.files[0])$('#csv').value=await e.target.files[0].text()};
 $('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});
  const m=el('div',null,'msg good');m.append(el('b','Approved: '+d.approved.length+'  ·  Not matched: '+d.left.length));d.approved.forEach(a=>m.append(el('small',a.name+' ← '+a.line)));o.append(m);load()}catch(e){o.append(el('div',e.message,'msg err'))}};
+const SRC={
+ easypaisa:{title:'Easypaisa receipt',how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
+ jazzcash:{title:'JazzCash receipt',how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
+ bank:{title:'Bank statement (CSV)',how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],csv:'01 Dec 2026, IBFT 59096781046 Ayesha Khan, 500.00'}};
+function setStep(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('on',i<n))}
+function showSrc(k){document.querySelectorAll('.src').forEach(x=>x.classList.toggle('on',x.dataset.src===k));
+ const s=SRC[k],w=$('#srcinfo');w.textContent='';
+ const t=el('div',s.title,'srctitle');w.append(t);
+ const ol=document.createElement('ol');ol.className='howto';s.how.forEach(h=>{const li=document.createElement('li');li.textContent=h;ol.append(li)});w.append(ol);
+ if(s.rows){const r=el('div',null,'receipt');s.rows.forEach(p=>{const row=el('div',null,'rrow');row.append(el('span',p[0]),el('b',p[1]));r.append(row)});w.append(r)}
+ if(s.csv)w.append(el('pre',s.csv,'example'))}
+document.querySelectorAll('.src').forEach(b=>b.onclick=()=>{showSrc(b.dataset.src);setStep(2)});
+$('#csv').addEventListener('focus',()=>setStep(3));
+showSrc('easypaisa');
 if(key)load();
 </script></main></body></html>

@@ -29,3 +29,57 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .field b{font-weight:600;overflow-wrap:anywhere}
 .example{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4em 0}
 #maintabs{margin:12px 0}
+
+:root{--warn:#b7791f}
+@media(prefers-color-scheme:dark){:root{--warn:#f5c542}}
+/* ---- Finance dashboard: premium tokens, scoped to the admin page ---- */
+.dash{max-width:720px}
+.dash h1{font-size:1.5rem;font-weight:600}
+.dash .sub{color:var(--mut);font-size:.9rem;margin:0 0 4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.stat span{display:block;font-size:.78rem;color:var(--mut);font-weight:500}
+.stat b{display:block;font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat small{display:block;font-size:.8rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.stat.ok b{color:var(--ok)}.stat.warn b{color:var(--warn)}.stat.bad b{color:var(--bad)}
+.dash .tabs{background:var(--line);border-radius:12px;padding:4px}
+.dash .tabs button{margin-top:0;border:0;background:transparent;color:var(--ink);border-radius:9px;padding:.6em .5em;font-weight:500}
+.dash .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.14)}
+.dash .card{border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.06);padding:14px}
+.profile{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1rem;flex:none}
+.profile .who{min-width:0;flex:1}
+.profile .who b{display:block;font-size:1.02rem;font-weight:600;overflow-wrap:anywhere}
+.profile .who small{color:var(--mut)}
+.profile .pill{flex:none}
+.pill{display:inline-block;font-size:.72rem;font-weight:600;padding:3px 10px;border-radius:999px}
+.pill.ok{background:#e6f4ea;color:#137333}
+.pill.warn{background:#fef3c7;color:#92400e}
+.pill.bad{background:#fdecea;color:#b3261e}
+@media(prefers-color-scheme:dark){.pill.ok{background:#12351f;color:#5fd08a}.pill.warn{background:#3a2f0b;color:#f5c542}.pill.bad{background:#3d1714;color:#ff8a80}}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.field{border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;background:var(--card)}
+.field.wide{grid-column:1/-1}
+.field span{display:block;font-size:.7rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:500}
+.field b{font-weight:500;overflow-wrap:anywhere}
+.steps{display:flex;gap:8px;margin:14px 0 4px}
+.steps span{flex:1;text-align:center;font-size:.78rem;color:var(--mut);padding-top:24px;position:relative}
+.steps span::before{content:attr(data-n);position:absolute;top:0;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--line);color:var(--ink);font-size:.72rem;font-weight:600;display:flex;align-items:center;justify-content:center}
+.steps span.on{color:var(--ink);font-weight:600}
+.steps span.on::before{background:var(--pri);color:#fff}
+.srcs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.srcs .src{margin-top:0;border:1.5px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;background:var(--card);color:var(--ink)}
+.srcs .src b{display:block;font-size:.92rem;font-weight:600}
+.srcs .src small{color:var(--mut);font-size:.75rem}
+.srcs .src.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.srcs .src.on b{color:var(--pri)}
+.srctitle{font-weight:600;margin-top:12px}
+.howto{margin:8px 0;padding-left:20px}
+.howto li{margin:6px 0}
+.receipt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:10px 0}
+.receipt .rrow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.receipt .rrow:last-child{border-bottom:0}
+.receipt .rrow span{color:var(--mut);font-size:.85rem}
+.receipt .rrow b{font-weight:600;overflow-wrap:anywhere;text-align:right}
+.example{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4em 0}
+#maintabs{margin:12px 0}
