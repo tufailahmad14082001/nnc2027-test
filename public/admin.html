@@ -8,6 +8,7 @@
 <h2>Step 1: Paste your account statement</h2>
 <p class="hint">Copy the transactions from your Easypaisa, JazzCash or bank statement (or upload the CSV file). Students whose transaction ID and exact fee appear on the same line are approved automatically. Check the matched lines shown below.</p>
 <textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
+<p class="hint">Example: 01 Dec 2026 Easypaisa TEST-1001 Ayesha Khan Rs 300 — the transaction ID and the exact fee must be on the same line.</p>
 <input id="file" type="file" accept=".csv,.txt" style="margin-top:8px">
 <button id="imp">Match and approve</button><div id="impout"></div>
 <h2>Step 2: Review the rest</h2>
@@ -20,8 +21,9 @@ async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'
 async function load(){try{const d=await api('/api/admin/list?status='+st);$('#login').hidden=true;$('#app').hidden=false;
  $('#counts').textContent=d.counts.map(c=>c.status+': '+c.n+' (Rs '+(c.total||0)+')').join('  |  ');
  const L=$('#list');L.textContent='';if(!d.rows.length)L.append(el('p','Nothing here.','hint'));
- d.rows.forEach(r=>{const c=el('div',null,'card');c.append(el('b',r.name+' · Rs '+r.fee+' ('+r.period+')'),el('small',r.category+' · '+r.institution+', '+r.city),el('small','Mobile '+r.mobile+' · '+r.method+' · Txn: '+r.txn_id),el('small','Code '+r.code+(r.used_at?' · ENTERED':'')));
-  if(r.matched_line)c.append(el('small','Matched: '+r.matched_line));
+ d.rows.forEach(r=>{const c=el('div',null,'card');c.append(el('b','Name: '+r.name),el('div','Category: '+(r.category||'')),el('div','Institution: '+(r.institution||'')),el('div','City: '+(r.city||'')),el('div','Mobile: '+r.mobile),el('div','Payment method: '+(r.method||'')),el('div','Transaction ID: '+r.txn_id),el('div','Registration code: '+r.code+(r.used_at?' · ENTERED':'')),el('div','Fee: Rs '+r.fee+' ('+r.period+')'));
+  if(r.matched_line)c.append(el('div','Matched: '+r.matched_line));
+  if(st==='rejected'&&r.note)c.append(el('div','Rejection reason: '+r.note));
   const row=el('div',null,'row');
   if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
   if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
