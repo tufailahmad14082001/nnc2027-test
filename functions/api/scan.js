@@ -1,0 +1,15 @@
+import { json, isGate, limited } from '../../lib/util.js';
+export async function onRequestPost({ request, env }) {
+  if (!isGate(request, env)) return json({ error: 'Wrong gate key.' }, 401);
+  const ip = request.headers.get('cf-connecting-ip') || 'x';
+  if (await limited(env, 'scan:' + ip, 300, 60)) return json({ error: 'Slow down.' }, 429);
+  let b; try { b = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+  const t = String(b.token || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{24}$/.test(t)) return json({ result: 'invalid' });
+  const now = new Date().toISOString();
+  const up = await env.DB.prepare("UPDATE registrations SET used_at=? WHERE qr_token=? AND status='approved' AND used_at IS NULL").bind(now, t).run();
+  const r = await env.DB.prepare('SELECT name,category,institution,used_at FROM registrations WHERE qr_token=?').bind(t).first();
+  if (!r) return json({ result: 'invalid' });
+  if (up.meta.changes === 1) return json({ result: 'ok', name: r.name, category: r.category, institution: r.institution });
+  return json({ result: 'used', name: r.name, at: r.used_at });
+}

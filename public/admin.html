@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main>
+<h1>Finance dashboard</h1>
+<div id="login"><label for="key">Admin key</label><input id="key" type="password"><button id="in">Open</button></div>
+<div id="app" hidden>
+<div id="counts" class="hint"></div>
+<h2>Step 1: Paste your account statement</h2>
+<p class="hint">Copy the transactions from your Easypaisa, JazzCash or bank statement (or upload the CSV file). Students whose transaction ID and exact fee appear on the same line are approved automatically. Check the matched lines shown below.</p>
+<textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
+<input id="file" type="file" accept=".csv,.txt" style="margin-top:8px">
+<button id="imp">Match and approve</button><div id="impout"></div>
+<h2>Step 2: Review the rest</h2>
+<div class="tabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
+<div id="list"></div></div>
+<script>
+const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',st='pending';
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'application/json','x-admin-key':key}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+async function load(){try{const d=await api('/api/admin/list?status='+st);$('#login').hidden=true;$('#app').hidden=false;
+ $('#counts').textContent=d.counts.map(c=>c.status+': '+c.n+' (Rs '+(c.total||0)+')').join('  |  ');
+ const L=$('#list');L.textContent='';if(!d.rows.length)L.append(el('p','Nothing here.','hint'));
+ d.rows.forEach(r=>{const c=el('div',null,'card');c.append(el('b',r.name+' · Rs '+r.fee+' ('+r.period+')'),el('small',r.category+' · '+r.institution+', '+r.city),el('small','Mobile '+r.mobile+' · '+r.method+' · Txn: '+r.txn_id),el('small','Code '+r.code+(r.used_at?' · ENTERED':'')));
+  if(r.matched_line)c.append(el('small','Matched: '+r.matched_line));
+  const row=el('div',null,'row');
+  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
+  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
+  c.append(row);L.append(c)})}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action})});load()}
+$('#in').onclick=()=>{key=$('#key').value;sessionStorage.setItem('k',key);load()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
+$('#file').onchange=async e=>{if(e.target.files[0])$('#csv').value=await e.target.files[0].text()};
+$('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});
+ const m=el('div',null,'msg good');m.append(el('b','Approved: '+d.approved.length+'  ·  Not matched: '+d.left.length));d.approved.forEach(a=>m.append(el('small',a.name+' ← '+a.line)));o.append(m);load()}catch(e){o.append(el('div',e.message,'msg err'))}};
+if(key)load();
+</script></main></body></html>

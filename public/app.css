@@ -1,0 +1,23 @@
+:root{--bg:#f5f7f6;--ink:#14262b;--mut:#5b6b70;--pri:#0f5b66;--line:#d5dede;--ok:#1b7a3d;--bad:#b3261e;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--ink:#e6eeee;--mut:#9fb0b4;--pri:#5cc0cf;--line:#2b3a3d;--ok:#5fd08a;--bad:#ff8a80;--card:#182326}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto}
+h1{font-size:1.5rem;margin:.2em 0 .4em}h2{font-size:1.1rem;margin:1.4em 0 .4em}
+label{display:block;margin:.9em 0 .2em;font-weight:600}
+input,select,textarea,button{font:inherit;width:100%;padding:.7em .8em;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{background:var(--pri);color:#fff;border:0;font-weight:600;cursor:pointer;margin-top:1em}
+button.sec{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+button.bad{background:var(--bad)}button.ok{background:var(--ok)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.msg{padding:.8em 1em;border-radius:8px;margin-top:1em;border:1px solid var(--line);background:var(--card)}
+.msg.err{border-color:var(--bad);color:var(--bad)}.msg.good{border-color:var(--ok)}
+.hint{color:var(--mut);font-size:.9rem}.row{display:flex;gap:8px}.row>*{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.card b{display:block}.card small{color:var(--mut)}
+.tabs{display:flex;gap:8px}.tabs button{margin-top:0;background:transparent;color:var(--pri);border:1px solid var(--pri)}
+.tabs button.on{background:var(--pri);color:#fff}
+.big{font-size:1.6rem;font-weight:700;text-align:center;padding:1.2em .5em;border-radius:12px;margin-top:1em}
+.big.ok{background:var(--ok);color:#fff}.big.bad{background:var(--bad);color:#fff}
+#qr{display:flex;justify-content:center;padding:16px;background:#fff;border-radius:12px;margin:12px 0}
+@media print{button,.noprint{display:none!important}}

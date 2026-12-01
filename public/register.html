@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Register · National Nurses Convention 2027</title><link rel="stylesheet" href="/app.css"></head><body><main>
+<h1>Register for the Convention</h1>
+<p class="hint">Fees: Student Rs 300 (Early Bird) / Rs 500 (Regular). Intern, Staff, Registered Nurse Rs 500 / Rs 700. The exact fee is shown after you submit.</p>
+<div class="card"><b>Step 1: Pay</b>Pay the exact fee to the official account:<br><b id="acct">ACCOUNT DETAILS: to be announced</b><small>Write your mobile number in the payment note. Do not pay any other account.</small></div>
+<div class="card"><b>Step 2: Fill this form once</b><small>Use the transaction ID from your payment receipt.</small></div>
+<form id="f" autocomplete="on">
+<label for="name">Full name *</label><input id="name" required>
+<label for="mobile">Mobile number * (03XXXXXXXXX)</label><input id="mobile" inputmode="tel" required>
+<label for="email">Email *</label><input id="email" type="email" required>
+<label for="province">Province *</label><input id="province" required>
+<label for="city">City *</label><input id="city" required>
+<label for="institution">College / University / Institution *</label><input id="institution" required>
+<label for="father">Father's name *</label><input id="father" required>
+<label for="gender">Gender *</label><select id="gender" required><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
+<label for="cnic">CNIC number</label><input id="cnic" inputmode="numeric">
+<label for="designation">Designation</label><input id="designation">
+<label for="pnc">PNC / PNMC registration number</label><input id="pnc">
+<label for="category">Participant category *</label><select id="category" required><option value="">Select</option><option>Student</option><option>Intern</option><option>Staff Nurse</option><option>Registered Nurse</option></select>
+<label for="method">Payment method</label><select id="method"><option>Easypaisa</option><option>JazzCash</option><option>Bank transfer</option><option>Other</option></select>
+<label for="txn_id">Transaction ID * (exactly as on your receipt)</label><input id="txn_id" required>
+<label style="font-weight:400"><input id="consent" type="checkbox" required style="width:auto"> I confirm the details are correct and this transaction ID is from my own payment. *</label>
+<button type="submit" id="go">Submit registration</button></form>
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('go').disabled=true;const out=$('out');out.textContent='';
+ const b={};['name','mobile','email','province','city','institution','father','gender','cnic','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
+ try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
+  const m=document.createElement('div');
+  if(!r.ok){m.className='msg err';m.textContent=d.error||'Something went wrong.'}
+  else{m.className='msg good';m.innerHTML='';const p=document.createElement('p');p.textContent='Registered. Your fee: Rs '+d.fee+' ('+d.period+'). Save this code:';const c=document.createElement('p');c.style.cssText='font-size:1.4rem;font-weight:700';c.textContent=d.code;const a=document.createElement('a');a.href='/pass.html';a.textContent='Check status and get your QR pass';m.append(p,c,a);$('f').reset()}
+  out.append(m);}catch{out.innerHTML='<div class="msg err">No connection. Try again.</div>'}
+ $('go').disabled=false});
+</script></main></body></html>
