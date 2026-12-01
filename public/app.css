@@ -21,3 +21,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .big.ok{background:var(--ok);color:#fff}.big.bad{background:var(--bad);color:#fff}
 #qr{display:flex;justify-content:center;padding:16px;background:#fff;border-radius:12px;margin:12px 0}
 @media print{button,.noprint{display:none!important}}
+
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.field{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.field.wide{grid-column:1/-1}
+.field span{display:block;font-size:.72rem;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.field b{font-weight:600;overflow-wrap:anywhere}
+.example{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4em 0}
+#maintabs{margin:12px 0}
