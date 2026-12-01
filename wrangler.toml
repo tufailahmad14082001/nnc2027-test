@@ -9,7 +9,7 @@ binding = "DB"
 #   wrangler d1 create nnc2027-test-db
 # then paste the database_id it prints below.
 database_name = "nnc2027-test-db"
-database_id = "PASTE_DATABASE_ID_HERE"
+database_id = "b79a2b10-31fc-4de9-a603-1d93bc3ff4f3"
 
 [vars]
 # TODO (Esum must confirm): Early Bird ends at this moment (Pakistan time).
