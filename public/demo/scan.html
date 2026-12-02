@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Gate scanner · National Nurses Convention 2027</title>
+<link rel="stylesheet" href="app.css">
+<script src="vendor/html5-qrcode.min.js"></script></head><body><main>
+<header class="top">
+  <img src="https://nnc2027.pages.dev/images/nsm-logo.png" alt="Nursing Student Movement logo" class="logo">
+  <div>
+    <p class="org">Nursing Student Movement (NSM), Peshawar</p>
+    <h1>National Nurses Convention 2027</h1>
+    <p class="theme">One Profession – One Voice – One Struggle</p>
+  </div>
+</header>
+
+<h2 class="page-title">Gate scanner</h2>
+<div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><button id="in">Start scanning</button></div>
+<div id="app" hidden><div id="reader"></div><div id="res" aria-live="polite"></div>
+<div class="card flat"><label for="man">Or type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div></div>
+<script>
+const API='https://nnc2027-test.pages.dev';
+const $=s=>document.querySelector(s);let key='',busy=false;
+async function check(token){if(busy)return;busy=true;const r=$('#res');
+ try{const x=await fetch(API+'/api/scan',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({token})});const d=await x.json();
+  r.className='big '+(d.result==='ok'?'ok':'bad');
+  r.textContent=d.result==='ok'?'ALLOW: '+d.name:d.result==='used'?'ALREADY USED: '+d.name:d.error?d.error:'INVALID PASS'}
+ catch{r.className='big bad';r.textContent='No connection'}
+ setTimeout(()=>busy=false,2500)}
+$('#in').onclick=()=>{key=$('#key').value;$('#login').hidden=true;$('#app').hidden=false;
+ const s=new Html5Qrcode('reader');s.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or type the code below.'})};
+$('#chk').onclick=()=>check($('#man').value);
+</script></main></body></html>

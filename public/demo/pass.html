@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>My QR Pass · National Nurses Convention 2027</title>
+<link rel="stylesheet" href="app.css">
+<script src="vendor/qrcode.min.js"></script></head><body><main>
+<header class="top">
+  <img src="https://nnc2027.pages.dev/images/nsm-logo.png" alt="Nursing Student Movement logo" class="logo">
+  <div>
+    <p class="org">Nursing Student Movement (NSM), Peshawar</p>
+    <h1>National Nurses Convention 2027</h1>
+    <p class="theme">One Profession – One Voice – One Struggle</p>
+  </div>
+</header>
+
+<h2 class="page-title">Check registration and QR pass</h2>
+<div class="card">
+<form id="f"><label for="code">Registration code</label><input id="code" required autocapitalize="characters">
+<label for="mobile">Mobile number</label><input id="mobile" inputmode="tel" required>
+<button type="submit">Check</button></form></div>
+<div id="out"></div>
+<p class="hint" style="text-align:center"><a href="index.html">&larr; Back to registration</a></p>
+<script>
+const API='https://nnc2027-test.pages.dev';
+const $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);if(q.get('code'))$('code').value=q.get('code');
+$('f').addEventListener('submit',async e=>{e.preventDefault();const out=$('out');out.textContent='';
+ const r=await fetch(API+'/api/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:$('code').value,mobile:$('mobile').value})});
+ const d=await r.json().catch(()=>({}));const m=document.createElement('div');m.className='msg';
+ if(!r.ok){m.classList.add('err');m.textContent=d.error||'Error';out.append(m);return}
+ const n=document.createElement('b');n.textContent=d.name+' ('+d.code+')';m.append(n);
+ const s=document.createElement('p');
+ if(d.status==='pending')s.textContent='Waiting for payment verification. Check again later.';
+ else if(d.status==='rejected')s.textContent='Not verified. '+(d.note||'')+' Contact the organizers.';
+ else{s.textContent=d.used?'This pass has already been used at the gate.':'Payment verified. Show this QR at the gate. One pass admits one person, once.';}
+ m.append(s);out.append(m);
+ if(d.status==='approved'){
+  const card=document.createElement('div');card.className='passcard';
+  const logo=document.createElement('img');logo.src='https://nnc2027.pages.dev/images/nsm-logo.png';logo.alt='Nursing Student Movement logo';logo.className='logo';card.append(logo);
+  const t=document.createElement('h2');t.textContent='National Nurses Convention 2027';card.append(t);
+  const sub=document.createElement('p');sub.className='sub';sub.textContent='Nursing Student Movement (NSM), Peshawar · One Profession – One Voice – One Struggle';card.append(sub);
+  const nm=document.createElement('p');nm.style.fontWeight='700';nm.style.fontSize='1.15rem';nm.textContent=d.name;card.append(nm);
+  const box=document.createElement('div');box.id='qr';card.append(box);
+  new QRCode(box,{text:d.token,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+  const code=document.createElement('p');code.className='passcode';code.textContent='Pass code: '+d.token;card.append(code);
+  const p=document.createElement('button');p.textContent='Print pass';p.className='sec noprint';p.onclick=()=>print();card.append(p);
+  out.append(card)}
+});
+</script></main></body></html>
