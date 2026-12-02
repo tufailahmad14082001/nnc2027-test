@@ -12,8 +12,8 @@ export async function onRequestPost({ request, env }) {
   if (!b || typeof b !== 'object') return json({ error: 'Bad request.' }, 400);
   if (await limited(env, 'reg:' + ip, 30, 3600)) return json({ error: 'Too many attempts. Try again later.' }, 429);
   if (!(await turnstileOk(env, b.turnstile, ip))) return json({ error: 'Bot check failed.' }, 403);
-  // Privacy (audit P0-3, Phase 2): father's name is NOT collected. CNIC is collected
-  // optionally (13 digits, stored normalised) and used only for gate identity checks.
+  // Privacy (audit P0-3, Phase 2): father's name is NOT collected. CNIC is REQUIRED
+  // (13 digits, stored normalised) and used only for gate identity checks.
   // If an old form still sends a father's name it is accepted but ignored (never read, never stored).
   // Gender is optional: a valid value is stored, a missing/invalid one is stored as ''.
   const cnic = String(b.cnic || '').replace(/\D/g, '');
@@ -26,7 +26,7 @@ export async function onRequestPost({ request, env }) {
   for (const k of ['name', 'province', 'city', 'institution'])
     if (!f[k]) return json({ error: 'Please fill all required fields.' }, 400);
   if (!PROVINCES.includes(f.province)) return json({ error: 'Select a province.' }, 400);
-  if (cnic && cnic.length !== 13) return json({ error: 'CNIC must be 13 digits.' }, 400);
+  if (cnic.length !== 13) return json({ error: 'CNIC is required. Enter your 13-digit CNIC.' }, 400);
   if (!/^03\d{9}$/.test(f.mobile)) return json({ error: 'Enter mobile as 03XXXXXXXXX.' }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) return json({ error: 'Enter a valid email.' }, 400);
   if (!CATS.includes(f.category)) return json({ error: 'Select a category.' }, 400);

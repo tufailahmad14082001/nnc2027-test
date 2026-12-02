@@ -12,7 +12,7 @@
 </header>
 
 <h2 class="page-title">Gate scanner</h2>
-<div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><button id="in">Start scanning</button></div>
+<div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><p class="key-hint">Example: NNC27-TEST-GATE-XXXXXXXXXXXXXXXX</p><button id="in">Start scanning</button></div>
 <div id="app" hidden>
   <div class="card" id="choice"><button id="modeCam">Scan with camera</button><button id="modeMan" class="sec">Enter code manually</button></div>
   <div id="camMode" hidden>
@@ -20,7 +20,7 @@
     <button id="backCam" class="sec">Back</button>
   </div>
   <div id="manMode" hidden>
-    <div class="card flat"><label for="man">Type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div>
+    <div class="card flat"><label for="man">Type the pass code</label><input id="man" autocapitalize="characters"><p class="key-hint">Enter the code from the pass, e.g. NNC27-XXXXXXXXXX:AB12CD34</p><button id="chk" class="sec">Check code</button></div>
     <button id="backMan" class="sec">Back</button>
   </div>
   <div id="res" aria-live="polite"></div>

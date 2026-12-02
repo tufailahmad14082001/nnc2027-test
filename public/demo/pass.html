@@ -25,11 +25,13 @@
 <script>
 const API='https://nnc2027-test.pages.dev';
 const $=id=>document.getElementById(id);
+let passCodeTimer=null,countdownTimer=null;
 const q=new URLSearchParams(location.search);if(q.get('code'))$('code').value=q.get('code');
 let byTxn=false;
 $('forgot').onclick=e=>{e.preventDefault();byTxn=!byTxn;$('codelab').hidden=byTxn;$('code').hidden=byTxn;$('code').required=!byTxn;$('txnlab').hidden=!byTxn;$('txn').hidden=!byTxn;$('txn').required=byTxn;$('forgot').textContent=byTxn?'Use my registration code instead':'I forgot my code — find by mobile + transaction ID';(byTxn?$('txn'):$('code')).focus()};
 if(q.get('txn')){$('txn').value=q.get('txn');$('forgot').click()}
 $('f').addEventListener('submit',async e=>{e.preventDefault();const out=$('out');out.textContent='';
+ if(passCodeTimer){clearInterval(passCodeTimer);passCodeTimer=null}if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null}
  const body=byTxn?{txn:$('txn').value,mobile:$('mobile').value}:{code:$('code').value,mobile:$('mobile').value};
  const r=await fetch(API+'/api/status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));const m=document.createElement('div');m.className='msg';
@@ -53,12 +55,25 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();const out=$('out')
   const nm=document.createElement('p');nm.className='pass-name';nm.textContent=d.name;card.append(nm);
   if(d.category||d.institution){const ci=document.createElement('p');ci.className='pass-cat';ci.textContent=[d.category,d.institution].filter(Boolean).join(' · ');card.append(ci)}
   const pill=document.createElement('p');pill.className='pass-pill'+(d.used?' used':'');pill.textContent=d.used?'ALREADY USED AT GATE':'✓ VERIFIED · ADMIT ONE';card.append(pill);
+  const note=document.createElement('p');note.className='print-note';note.textContent='Entry needs the live QR on your phone — a printed QR expires in 1 minute.';card.append(note);
   const wrap=document.createElement('div');wrap.className='pass-qrwrap';
   const box=document.createElement('div');box.id='qr';wrap.append(box);
   const ql=document.createElement('img');ql.src=LOGO;ql.alt='';ql.className='qr-logo';wrap.append(ql);
   card.append(wrap);
-  new QRCode(box,{text:d.token,width:240,height:240,correctLevel:QRCode.CorrectLevel.H});
-  const code=document.createElement('p');code.className='passcode';code.textContent='Gate code: '+d.token;card.append(code);
+  const code=document.createElement('p');code.className='passcode';card.append(code);
+  const cd=document.createElement('p');cd.id='countdown';cd.className='countdown';card.append(cd);
+  const rh=document.createElement('p');rh.className='hint refresh-hint';rh.hidden=true;rh.textContent='Could not refresh the code — check your connection.';card.append(rh);
+  let remain=0;
+  const tick=()=>{cd.textContent=remain>0?'Next code in '+remain+'s':'Next code in 60s'};
+  const fetchCode=async()=>{
+   try{const rr=await fetch(API+'/api/pass-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:d.code,mobile:$('mobile').value})});
+    const dd=await rr.json().catch(()=>({}));if(!rr.ok)throw new Error(dd.error||'pass-code failed');
+    box.textContent='';new QRCode(box,{text:d.code+':'+dd.entry,width:240,height:240,correctLevel:QRCode.CorrectLevel.H});
+    code.textContent='Gate code: '+dd.entry+' — changes every minute';
+    remain=dd.expiresIn&&dd.expiresIn>0&&dd.expiresIn<=60?dd.expiresIn:60;tick();rh.hidden=true}
+   catch(e){rh.hidden=false;tick()}};
+  if(d.used){wrap.hidden=true;code.hidden=true;cd.hidden=true;const u=document.createElement('p');u.className='hint';u.textContent='This pass has already been used at the gate.';card.append(u)}
+  else{fetchCode();passCodeTimer=setInterval(fetchCode,60000);countdownTimer=setInterval(()=>{if(remain>0)remain--;tick()},1000)}
   const det=document.createElement('div');det.className='pass-details';
   const row=(k,v)=>{const r=document.createElement('div');r.className='pass-row';const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;r.append(a,b);det.append(r)};
   if(d.category)row('Designation',d.category);

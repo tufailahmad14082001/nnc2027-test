@@ -40,7 +40,7 @@
 <form id="f" autocomplete="on" novalidate>
 <fieldset class="fsec">
 <legend>Step 1 · Personal details</legend>
-<p class="hint">We only ask for the details needed to register you, check your payment and issue your QR pass. Your CNIC number is optional — if you give it, it is used only for gate identity checks. We do not ask for your father&rsquo;s name. Read the <a href="privacy.html">Privacy Policy</a>.</p>
+<p class="hint">We only ask for the details needed to register you, check your payment and issue your QR pass. Your CNIC number is required and used only for gate identity checks. We do not ask for your father&rsquo;s name. Read the <a href="privacy.html">Privacy Policy</a>.</p>
 <label for="name">Full name *</label><input id="name" name="name" required autocomplete="name" maxlength="80" aria-describedby="err-name">
 <p class="ferr" id="err-name" hidden></p>
 <label for="mobile">Mobile number * (03XXXXXXXXX)</label><input id="mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" required aria-describedby="err-mobile">
@@ -54,7 +54,7 @@
 <label for="institution">College / University / Institution *</label><input id="institution" name="institution" required autocomplete="organization" maxlength="120" aria-describedby="err-institution">
 <p class="ferr" id="err-institution" hidden></p>
 <label for="gender">Gender (optional)</label><select id="gender" name="gender"><option value="">Select gender</option><option>Female</option><option>Male</option></select>
-<label for="cnic">CNIC number (optional)</label><input id="cnic" name="cnic" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="35202-1234567-1" aria-describedby="err-cnic">
+<label for="cnic">CNIC number *</label><input id="cnic" name="cnic" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="35202-1234567-1" required aria-describedby="err-cnic">
 <p class="ferr" id="err-cnic" hidden></p>
 </fieldset>
 
@@ -132,7 +132,8 @@ function validate(){
  need('city','Enter your city.');
  need('institution','Enter your college, university or institution.');
  const cnic=$('cnic').value.replace(/\D/g,'');
- if(cnic&&cnic.length!==13){setErr('cnic','CNIC must be 13 digits.');if(!first)first='cnic'}
+ if(!cnic){setErr('cnic','CNIC is required.');if(!first)first='cnic'}
+ else if(cnic.length!==13){setErr('cnic','CNIC must be 13 digits.');if(!first)first='cnic'}
  need('category','Select a participant category.');
  const txn=$('txn_id').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
  if(txn.length<6||txn.length>30){setErr('txn_id','Transaction ID looks wrong. Copy it exactly from your receipt.');if(!first)first='txn_id'}

@@ -212,17 +212,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pass-row span{color:var(--mut)}
 .pass-foot{margin:14px 18px 18px;font-size:.85rem;color:var(--mut)}
 
-/* ---- Admin accordion rows ---- */
-.acc-head{display:flex;align-items:center;gap:10px;width:100%;padding:2px 0;cursor:pointer;color:inherit}
-.acc-head .avatar{width:40px;height:40px;font-size:.92rem}
-.acc-head .who{flex:1;min-width:0;text-align:left}
-.acc-head .who b{display:block;font-size:1rem;font-weight:700;overflow-wrap:anywhere}
-.acc-head .who small{color:var(--mut)}
-.acc-fee{flex:none;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
-.acc-chev{flex:none;color:var(--mut);transition:transform .15s;font-size:1.1rem}
-.acc.open .acc-chev{transform:rotate(180deg)}
-.acc-body{border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
-.acc-body .row{margin-top:4px}
+/* ---- Admin one-line rows + detail modal (no accordion) ---- */
+.srow{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}
+.srow .avatar{width:40px;height:40px;font-size:.92rem}
+.srow .who{flex:1;min-width:0}
+.srow .who b{display:block;font-size:1rem;font-weight:700;overflow-wrap:anywhere}
+.srow .who small{color:var(--mut)}
+.row-fee{flex:none;font-weight:700;color:#17416B;font-variant-numeric:tabular-nums}
+.row-chev{flex:none;color:var(--mut);font-size:1.1rem}
+.srow .pill{flex:none}
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;background:rgba(0,0,0,.5);overflow-y:auto}
+.modal[hidden]{display:none}
+.modal-box{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:560px;width:100%}
+.modal-x{position:absolute;top:8px;right:10px;width:auto;min-height:0;margin:0;padding:.2em .6em;background:transparent;color:var(--text);border:0;font-size:1.3rem;box-shadow:none}
+.modal-box .fields{grid-template-columns:1fr 1fr}
+.modal-box .row{margin-top:8px}
 
 /* ---- Admin graphs ---- */
 .whoami{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:.92rem}
@@ -248,15 +252,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* ---- Admin dashboard ---- */
 .sub{color:var(--mut);font-size:.9rem;margin:0 0 4px}
-.stats{display:grid;grid-template-columns:1fr;gap:12px;margin:16px 0}
-.stat{
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);
-  padding:12px 10px;text-align:center;
-}
-.stat span{display:block;font-size:.78rem;color:var(--mut);font-weight:600}
-.stat b{display:block;font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--navy)}
-.stat small{display:block;font-size:.78rem;color:var(--mut);font-variant-numeric:tabular-nums}
-.stat.ok b{color:var(--ok)}.stat.warn b{color:var(--warn)}.stat.bad b{color:var(--bad)}
+.stats{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:12px 0;font-size:.85rem}
+.statline{white-space:nowrap}
+.statline b{font-weight:700;font-variant-numeric:tabular-nums}
+.statline small{color:var(--mut)}
+.statsep{color:var(--mut)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:5px;margin:12px 0}
 .tabs button{
   width:auto;flex:1;margin-top:0;border:1px solid transparent;background:transparent;color:var(--text);
@@ -343,13 +343,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .top .theme{font-size:.85rem}
   .top .org{font-size:.7rem}
   .card,.fsec{padding-left:14px;padding-right:14px}
-  .stat b{font-size:1.3rem}
   .mainnav a{padding:.5em .7em;font-size:.88rem}
   .review div{flex-direction:column;gap:0}
   .review dd{text-align:left}
 }
 @media (min-width:480px){
-  .stats{grid-template-columns:repeat(3,1fr)}
   .srcs{grid-template-columns:repeat(3,1fr)}
   .fields{grid-template-columns:1fr 1fr}
 }
@@ -364,4 +362,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   main{max-width:720px}
   main.dash{max-width:1200px}
 }
-@media print{button,.noprint,.top,.mainnav,.sitefoot{display:none!important}body{background:#fff}.passcard,.card{box-shadow:none}}
+@media print{
+ button,.noprint,#f,#out .msg,.top,.mainnav,.sitefoot,#qr,.pass-qrwrap{display:none!important}
+ body{background:#fff;padding:0}
+ main{max-width:100%}
+ .passcard,.card{box-shadow:none;margin:0}
+ .passcard{page-break-inside:avoid;border-width:1px}
+ .pass-head{padding:8px 12px}
+ .pass-head .pass-logo{width:40px;height:40px}
+ .pass-head h2{font-size:.95rem}
+ .pass-name{font-size:1.05rem;margin:8px 12px 0}
+ .pass-cat{font-size:.8rem}
+ .pass-pill{margin:6px auto 0;font-size:.75rem}
+ .pass-details{margin:8px 12px 0}
+ .pass-row{padding:.3em 0;font-size:.82rem}
+ .pass-foot{margin:8px 12px 10px;font-size:.78rem}
+ .print-note{display:block!important;font-size:.85rem;font-weight:600;margin:10px 12px 0;text-align:center}
+ @page{size:Letter;margin:12mm}
+}
+
+.print-note{display:none}
+.key-hint{color:var(--text);font-size:.92rem;margin:.35em 0 0}
+.countdown{font-size:.9rem;font-weight:600;color:#17416B;margin:6px 18px 0}
+.refresh-hint{text-align:center}
+.ferr{color:var(--bad);font-size:.88rem;margin:.3em 0 0}

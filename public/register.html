@@ -14,7 +14,8 @@
 <label for="city">City *</label><input id="city" required>
 <label for="institution">College / University / Institution *</label><input id="institution" required>
 <label for="gender">Gender (optional)</label><select id="gender"><option value="">Select gender</option><option>Female</option><option>Male</option></select>
-<label for="cnic">CNIC number (optional)</label><input id="cnic" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="35202-1234567-1">
+<label for="cnic">CNIC number *</label><input id="cnic" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="35202-1234567-1" required>
+<p class="ferr" id="err-cnic" hidden></p>
 <div id="profields" hidden>
 <label for="designation">Designation</label><input id="designation">
 <label for="pnc">PNC / PNMC registration number</label><input id="pnc">
@@ -30,6 +31,10 @@ const $=id=>document.getElementById(id);
 function togglePro(){const v=$('category').value,show=v==='Staff Nurse'||v==='Registered Nurse';$('profields').hidden=!show;if(!show){$('designation').value='';$('pnc').value=''}}
 $('category').addEventListener('change',togglePro);togglePro();
 $('f').addEventListener('submit',async e=>{e.preventDefault();$('go').disabled=true;const out=$('out');out.textContent='';
+ const cnicDigits=$('cnic').value.replace(/\D/g,'');const cerr=$('err-cnic');
+ if(!cnicDigits){cerr.textContent='CNIC is required.';cerr.hidden=false;$('cnic').focus();$('go').disabled=false;return}
+ if(cnicDigits.length!==13){cerr.textContent='CNIC must be 13 digits.';cerr.hidden=false;$('cnic').focus();$('go').disabled=false;return}
+ cerr.textContent='';cerr.hidden=true;
  const b={};['name','mobile','email','province','city','institution','gender','cnic','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
  try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
   const m=document.createElement('div');

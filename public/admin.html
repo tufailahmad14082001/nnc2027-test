@@ -3,12 +3,9 @@
 <meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main class="dash">
 <h1>Finance dashboard</h1>
 <p class="sub">National Nurses Convention 2027 · Test system</p>
-<div id="login"><label for="key">Admin key / personal key</label><input id="key" type="password"><button id="in">Open</button><p class="hint">Use your own personal key, or the shared admin key.</p></div>
+<div id="login"><label for="key">Admin key / personal key</label><input id="key" type="password"><button id="in">Open</button><p class="hint">Use your own personal key, or the shared admin key.</p><p class="key-hint">Example: NNC27-TEST-ADMIN-XXXXXXXXXXXXXXXX</p></div>
 <div id="app" hidden>
-<div class="stats">
-<div class="stat ok"><span>Approved</span><b id="st-appr">–</b><small id="st-appr-rs"></small></div>
-<div class="stat warn"><span>Pending</span><b id="st-pend">–</b><small id="st-pend-rs"></small></div>
-<div class="stat bad"><span>Rejected</span><b id="st-rej">–</b><small id="st-rej-rs"></small></div></div>
+<div class="stats"><span class="statline">Approved <b id="st-appr">–</b> <small id="st-appr-rs"></small></span><span class="statsep" aria-hidden="true">|</span><span class="statline">Pending <b id="st-pend">–</b> <small id="st-pend-rs"></small></span><span class="statsep" aria-hidden="true">|</span><span class="statline">Rejected <b id="st-rej">–</b> <small id="st-rej-rs"></small></span></div>
 <div class="whoami" id="whoami" hidden>Logged in as <b id="whoami-name"></b> <span class="pill ok" id="whoami-role"></span></div>
 <div class="tabs" id="maintabs"><button data-t="students" class="on">Students</button><button data-t="statement">Statement</button><button data-t="backup">Backup</button><button data-t="graphs">Graphs</button></div>
 <div id="tab-students">
@@ -43,6 +40,7 @@
 <h2>Graphs</h2>
 <p class="hint">How many students registered and paid, and when. Amounts are approved fees only.</p>
 <div id="graphs"></div></div></div>
+<div id="modal" class="modal" hidden><div class="modal-box" role="dialog" aria-modal="true"><button id="modal-x" class="modal-x" type="button" aria-label="Close">×</button><div id="modal-body"></div><button id="modal-close" class="sec" type="button">Close</button></div></div>
 <script>
 const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',token=sessionStorage.getItem('t')||'',st='pending',role='admin',who='';
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
@@ -53,36 +51,37 @@ const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 let rowsCache=[];
 function field(label,val,wide){const d=el('div',null,'field'+(wide?' wide':''));d.append(el('span',label),el('b',val));return d}
 function initials(name){return String(name||'?').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
-// Compact accordion row: a small header (name, category, fee, status pill) that expands
-// on tap to show the full details and the Approve/Reject buttons. One row open at a time.
-function cardEl(r){const c=el('div',null,'card acc');
- const h=el('div',null,'acc-head');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded','false');
- h.append(el('div',initials(r.name),'avatar'));
- const w=el('div',null,'who');w.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));h.append(w);
- h.append(el('b','Rs '+r.fee,'acc-fee'));
- h.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
- h.append(el('span','▾','acc-chev'));
- const body=el('div',null,'acc-body');body.hidden=true;
- const toggle=()=>{const open=!c.classList.contains('open');
-  document.querySelectorAll('#list .acc.open').forEach(x=>{x.classList.remove('open');x.querySelector('.acc-body').hidden=true;x.querySelector('.acc-head').setAttribute('aria-expanded','false')});
-  c.classList.toggle('open',open);body.hidden=!open;h.setAttribute('aria-expanded',String(open))};
- h.onclick=toggle;h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}};
- c.append(h);
+// Compact one-line row: tapping it opens a modal with the full details
+// and the Approve/Reject buttons. No accordion expansion on the card.
+function cardEl(r){const c=el('div',null,'card srow');c.setAttribute('role','button');c.tabIndex=0;
+ c.append(el('div',initials(r.name),'avatar'));
+ const w=el('div',null,'who');w.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));c.append(w);
+ c.append(el('b','Rs '+r.fee,'row-fee'));
+ c.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
+ c.append(el('span','›','row-chev'));
+ const open=()=>openModal(r);
+ c.onclick=open;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+ return c}
+function openModal(r){const B=$('#modal-body');B.textContent='';
  const g=el('div',null,'fields');
  g.append(field('Category',r.category||''),field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Email',r.email||''),field('Province',r.province||''),field('Gender',r.gender||''),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
  if(r.cnic)g.append(field('CNIC',r.cnic,true));
  if(r.decided_by)g.append(field('Decided by',r.decided_by));
- body.append(g);
- if(r.matched_line)body.append(field('Matched',r.matched_line,true));
- if(st==='rejected'&&r.note)body.append(field('Rejection reason',r.note,true));
+ B.append(g);
+ if(r.matched_line)B.append(field('Matched',r.matched_line,true));
+ if(st==='rejected'&&r.note)B.append(field('Rejection reason',r.note,true));
  if(role!=='viewer'){const row=el('div',null,'row');
-  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
-  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
-  body.append(row)}
- c.append(body);return c}
+  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>{closeModal();act(r.id,'approve')};row.append(a)}
+  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>{closeModal();act(r.id,'reject')};row.append(x)}
+  B.append(row)}
+ $('#modal').hidden=false}
+function closeModal(){$('#modal').hidden=true}
+$('#modal-x').onclick=closeModal;$('#modal-close').onclick=closeModal;
+$('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 let nextCursor=null;
 function showRows(rows,append){const L=$('#list');if(!append)L.textContent='';if(!rows.length&&!append)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
-async function load(cursor){try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;applyRole();
+async function load(cursor){closeModal();try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;applyRole();
  const C={};d.counts.forEach(x=>C[x.status]=x);
  const set=(n,rs,v)=>{$(n).textContent=v? v.n:0;$(rs).textContent='Rs '+((v&&v.total)||0)};
  set('#st-appr','#st-appr-rs',C.approved);set('#st-pend','#st-pend-rs',C.pending);set('#st-rej','#st-rej-rs',C.rejected);
