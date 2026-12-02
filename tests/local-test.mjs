@@ -208,6 +208,12 @@ ok(Number(exRes.headers.get('x-exported-rows')) === totalN, 'export header row c
 ok(!exRes.headers.get('x-export-incomplete'), 'export not flagged incomplete under cap');
 // status
 const st = await sta.onRequestPost({ request: rq({ code: A1, mobile: '03001111111' }), env }); ok(st.status === 200, 'status ok');
+// status by mobile + transaction ID (forgotten-code lookup; A1 registered with txn ABC12345678)
+let st2 = await sta.onRequestPost({ request: rq({ txn: 'ABC12345678', mobile: '03001111111' }), env }); let st2d = await st2.json(); ok(st2.status === 200 && st2d.code === A1, 'status by mobile+txn ok');
+st2 = await sta.onRequestPost({ request: rq({ txn: 'abc-123 45678', mobile: '03001111111' }), env }); ok(st2.status === 200, 'status by mobile+txn normalised');
+st2 = await sta.onRequestPost({ request: rq({ txn: 'ABC12345678', mobile: '03002222222' }), env }); ok(st2.status === 404, 'status by txn + wrong mobile denied');
+st2 = await sta.onRequestPost({ request: rq({ txn: 'NOPE00000000', mobile: '03001111111' }), env }); ok(st2.status === 404, 'status by wrong txn denied');
+st2 = await sta.onRequestPost({ request: rq({ mobile: '03001111111' }), env }); ok(st2.status === 400, 'status with neither code nor txn rejected');
 // CORS allowlist: only the two Pages origins get ACAO
 const mwRes = async (origin, method = 'GET') => mw.onRequest({ request: new Request('http://x/api/config', { method, headers: origin ? { origin } : {} }), next: async () => new Response('{}', { headers: { 'content-type': 'application/json' } }) });
 let m = await mwRes('https://nnc2027-test.pages.dev'); ok(m.headers.get('access-control-allow-origin') === 'https://nnc2027-test.pages.dev', 'test origin allowed');
