@@ -9,3 +9,6 @@ CREATE TABLE IF NOT EXISTS registrations(
 CREATE UNIQUE INDEX IF NOT EXISTS uq_txn ON registrations(txn_norm) WHERE status != 'rejected';
 CREATE INDEX IF NOT EXISTS ix_status ON registrations(status);
 CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, n INTEGER, reset_at INTEGER);
+-- Added in the review fixes (safe to run again on an existing database):
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mobile ON registrations(mobile) WHERE status != 'rejected';
+CREATE INDEX IF NOT EXISTS ix_rate_reset ON rate(reset_at);

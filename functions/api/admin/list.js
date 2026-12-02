@@ -1,6 +1,6 @@
-import { json, isAdmin } from '../../../lib/util.js';
+import { json, guard } from '../../../lib/util.js';
 export async function onRequestGet({ request, env }) {
-  if (!isAdmin(request, env)) return json({ error: 'Wrong admin key.' }, 401);
+  const denied = await guard(request, env); if (denied) return denied;
   const s = new URL(request.url).searchParams.get('status') || 'pending';
   if (!['pending', 'approved', 'rejected'].includes(s)) return json({ error: 'Bad status.' }, 400);
   const { results } = await env.DB.prepare(
