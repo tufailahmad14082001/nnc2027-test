@@ -1,14 +1,15 @@
-import { guard } from '../../../lib/util.js';
+import { guardAdmin } from '../../../lib/util.js';
 // Download a full backup of every registration (all statuses) as a CSV file.
 // Finance should download this regularly and keep a copy off the system.
+// Read-only: viewers (President view-only login) are allowed too.
 // Completeness (audit P1-3, Phase 2): rows are read in batches of 1,000 until exhausted,
 // up to MAX_ROWS (50,000). If the database holds more, the export stops at the cap and
 // flags it — the x-export-incomplete header tells the UI the backup is NOT complete.
 // The x-exported-rows header always carries the exported row count so the UI can show it.
 const MAX_ROWS = 50000, BATCH = 1000;
-const head = ['code', 'name', 'mobile', 'email', 'category', 'institution', 'city', 'province', 'fee', 'period', 'status', 'txn_id', 'method', 'matched_line', 'note', 'created_at', 'decided_at', 'used_at'];
+const head = ['code', 'name', 'mobile', 'email', 'category', 'institution', 'city', 'province', 'gender', 'cnic', 'fee', 'period', 'status', 'txn_id', 'method', 'matched_line', 'note', 'created_at', 'decided_at', 'decided_by', 'used_at'];
 export async function onRequestGet({ request, env }) {
-  const denied = await guard(request, env); if (denied) return denied;
+  const auth = await guardAdmin(request, env, false); if (auth instanceof Response) return auth;
   const esc = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; /* stop spreadsheet formulas */ return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [head.join(',')];
   let exported = 0, incomplete = false, cursor = null, curCreated = null;

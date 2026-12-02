@@ -25,8 +25,38 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();const out=$('out')
  else if(d.status==='rejected')s.textContent='Not verified. '+(d.note||'')+' Contact the organizers.';
  else{s.textContent=d.used?'This pass has already been used at the gate.':'Payment verified. Show this QR at the gate. One pass admits one person, once.';}
  m.append(s);out.append(m);
- if(d.status==='approved'){const box=document.createElement('div');box.id='qr';out.append(box);new QRCode(box,{text:d.token,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
-  const code=document.createElement('p');code.style.cssText='text-align:center;font-family:monospace;word-break:break-all';code.textContent='Pass code: '+d.token;out.append(code);
-  const p=document.createElement('button');p.textContent='Print pass';p.className='sec noprint';p.onclick=()=>print();out.append(p)}
+ if(d.status==='approved'){
+  const LOGO='https://nnc2027.pages.dev/images/nsm-logo.png';
+  const card=document.createElement('div');card.className='passcard premium';
+  const head=document.createElement('div');head.className='pass-head';
+  const logo=document.createElement('img');logo.src=LOGO;logo.alt='Nursing Student Movement logo';logo.className='pass-logo';head.append(logo);
+  const ht=document.createElement('div');
+  const t=document.createElement('h2');t.textContent='National Nurses Convention 2027';ht.append(t);
+  const org=document.createElement('p');org.className='pass-org';org.textContent='Nursing Student Movement (NSM), Peshawar';ht.append(org);
+  const pt=document.createElement('p');pt.className='passtype';pt.textContent='OFFICIAL GATE PASS';ht.append(pt);
+  head.append(ht);card.append(head);
+  const nm=document.createElement('p');nm.className='pass-name';nm.textContent=d.name;card.append(nm);
+  if(d.category||d.institution){const ci=document.createElement('p');ci.className='pass-cat';ci.textContent=[d.category,d.institution].filter(Boolean).join(' · ');card.append(ci)}
+  const pill=document.createElement('p');pill.className='pass-pill'+(d.used?' used':'');pill.textContent=d.used?'ALREADY USED AT GATE':'✓ VERIFIED · ADMIT ONE';card.append(pill);
+  const wrap=document.createElement('div');wrap.className='pass-qrwrap';
+  const box=document.createElement('div');box.id='qr';wrap.append(box);
+  const ql=document.createElement('img');ql.src=LOGO;ql.alt='';ql.className='qr-logo';wrap.append(ql);
+  card.append(wrap);
+  new QRCode(box,{text:d.token,width:240,height:240,correctLevel:QRCode.CorrectLevel.H});
+  const code=document.createElement('p');code.className='passcode';code.textContent='Gate code: '+d.token;card.append(code);
+  const det=document.createElement('div');det.className='pass-details';
+  const row=(k,v)=>{const r=document.createElement('div');r.className='pass-row';const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;r.append(a,b);det.append(r)};
+  if(d.category)row('Designation',d.category);
+  if(d.gender)row('Gender',d.gender);
+  row('Mobile',$('mobile').value);
+  if(d.institution)row('Institution',d.institution);
+  if(d.cnic)row('CNIC',d.cnic);
+  row('Registration code',d.code);
+  if(d.fee!=null)row('Fee paid','Rs '+d.fee);
+  row('Status',d.used?'Used at gate':'Approved — unused');
+  card.append(det);
+  const foot=document.createElement('p');foot.className='pass-foot';foot.textContent='One pass admits one person, once. Bring your CNIC.';card.append(foot);
+  const p=document.createElement('button');p.textContent='Print pass';p.className='sec noprint';p.onclick=()=>print();card.append(p);
+  out.append(card)}
 });
 </script></main></body></html>

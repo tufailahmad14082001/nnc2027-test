@@ -3,13 +3,14 @@
 <meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main class="dash">
 <h1>Finance dashboard</h1>
 <p class="sub">National Nurses Convention 2027 · Test system</p>
-<div id="login"><label for="key">Admin key</label><input id="key" type="password"><button id="in">Open</button></div>
+<div id="login"><label for="key">Admin key / personal key</label><input id="key" type="password"><button id="in">Open</button><p class="hint">Use your own personal key, or the shared admin key.</p></div>
 <div id="app" hidden>
 <div class="stats">
 <div class="stat ok"><span>Approved</span><b id="st-appr">–</b><small id="st-appr-rs"></small></div>
 <div class="stat warn"><span>Pending</span><b id="st-pend">–</b><small id="st-pend-rs"></small></div>
 <div class="stat bad"><span>Rejected</span><b id="st-rej">–</b><small id="st-rej-rs"></small></div></div>
-<div class="tabs" id="maintabs"><button data-t="students" class="on">Students</button><button data-t="statement">Statement</button><button data-t="backup">Backup</button></div>
+<div class="whoami" id="whoami" hidden>Logged in as <b id="whoami-name"></b> <span class="pill ok" id="whoami-role"></span></div>
+<div class="tabs" id="maintabs"><button data-t="students" class="on">Students</button><button data-t="statement">Statement</button><button data-t="backup">Backup</button><button data-t="graphs">Graphs</button></div>
 <div id="tab-students">
 <div class="tabs" id="statustabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
 <input id="find" type="search" placeholder="Find by transaction ID">
@@ -37,48 +38,105 @@
 <div id="tab-backup" hidden>
 <h2>Backup</h2>
 <p class="hint">Download the full list of every registration — pending, approved and rejected — as a CSV file you can open in Excel. Keep a copy off this system.</p>
-<button id="export">Download backup (CSV)</button><div id="exportout"></div></div></div>
+<button id="export">Download backup (CSV)</button><div id="exportout"></div></div>
+<div id="tab-graphs" hidden>
+<h2>Graphs</h2>
+<p class="hint">How many students registered and paid, and when. Amounts are approved fees only.</p>
+<div id="graphs"></div></div></div>
 <script>
-const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',st='pending';
+const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',token=sessionStorage.getItem('t')||'',st='pending',role='admin',who='';
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
-async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'application/json','x-admin-key':key}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+// Session mode (personal key) sends x-session; legacy shared-key mode sends x-admin-key.
+function authHeaders(){return token?{'x-session':token}:{'x-admin-key':key}}
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'application/json',...authHeaders()}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
 const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 let rowsCache=[];
 function field(label,val,wide){const d=el('div',null,'field'+(wide?' wide':''));d.append(el('span',label),el('b',val));return d}
 function initials(name){return String(name||'?').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
-function cardEl(r){const c=el('div',null,'card');
- const p=el('div',null,'profile');
- p.append(el('div',initials(r.name),'avatar'));
- const who=el('div',null,'who');who.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));p.append(who);
- p.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
- c.append(p);
+// Compact accordion row: a small header (name, category, fee, status pill) that expands
+// on tap to show the full details and the Approve/Reject buttons. One row open at a time.
+function cardEl(r){const c=el('div',null,'card acc');
+ const h=el('div',null,'acc-head');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded','false');
+ h.append(el('div',initials(r.name),'avatar'));
+ const w=el('div',null,'who');w.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));h.append(w);
+ h.append(el('b','Rs '+r.fee,'acc-fee'));
+ h.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
+ h.append(el('span','▾','acc-chev'));
+ const body=el('div',null,'acc-body');body.hidden=true;
+ const toggle=()=>{const open=!c.classList.contains('open');
+  document.querySelectorAll('#list .acc.open').forEach(x=>{x.classList.remove('open');x.querySelector('.acc-body').hidden=true;x.querySelector('.acc-head').setAttribute('aria-expanded','false')});
+  c.classList.toggle('open',open);body.hidden=!open;h.setAttribute('aria-expanded',String(open))};
+ h.onclick=toggle;h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}};
+ c.append(h);
  const g=el('div',null,'fields');
- g.append(field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
- c.append(g);
- if(r.matched_line)c.append(field('Matched',r.matched_line,true));
- if(st==='rejected'&&r.note)c.append(field('Rejection reason',r.note,true));
- const row=el('div',null,'row');
- if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
- if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
- c.append(row);return c}
+ g.append(field('Category',r.category||''),field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Email',r.email||''),field('Province',r.province||''),field('Gender',r.gender||''),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
+ if(r.cnic)g.append(field('CNIC',r.cnic,true));
+ if(r.decided_by)g.append(field('Decided by',r.decided_by));
+ body.append(g);
+ if(r.matched_line)body.append(field('Matched',r.matched_line,true));
+ if(st==='rejected'&&r.note)body.append(field('Rejection reason',r.note,true));
+ if(role!=='viewer'){const row=el('div',null,'row');
+  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
+  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
+  body.append(row)}
+ c.append(body);return c}
 let nextCursor=null;
 function showRows(rows,append){const L=$('#list');if(!append)L.textContent='';if(!rows.length&&!append)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
-async function load(cursor){try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;
+async function load(cursor){try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;applyRole();
  const C={};d.counts.forEach(x=>C[x.status]=x);
  const set=(n,rs,v)=>{$(n).textContent=v? v.n:0;$(rs).textContent='Rs '+((v&&v.total)||0)};
  set('#st-appr','#st-appr-rs',C.approved);set('#st-pend','#st-pend-rs',C.pending);set('#st-rej','#st-rej-rs',C.rejected);
- rowsCache=cursor?rowsCache.concat(d.rows):d.rows;showRows(d.rows,!!cursor);nextCursor=d.nextCursor||null;$('#more').hidden=!nextCursor}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+ rowsCache=cursor?rowsCache.concat(d.rows):d.rows;showRows(d.rows,!!cursor);nextCursor=d.nextCursor||null;$('#more').hidden=!nextCursor}catch(e){sessionStorage.removeItem('k');sessionStorage.removeItem('t');key='';token='';$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+// Shows who is logged in; viewers see a "View only" badge and the Statement tab is hidden
+// (viewers cannot approve, reject or import — the server enforces this too).
+function applyRole(){const w=$('#whoami');if(!who){w.hidden=true;return}
+ w.hidden=false;$('#whoami-name').textContent=who;
+ const rb=$('#whoami-role');rb.textContent=role==='viewer'?'View only':'Admin';rb.className='pill '+(role==='viewer'?'warn':'ok');
+ document.querySelector('#maintabs button[data-t="statement"]').style.display=role==='viewer'?'none':''}
+// Graphs: daily bars for the last 30 days + horizontal bars by category and by province.
+// Pure CSS bars, no chart library.
+function hbar(label,n,approved,amount,max){const w=el('div',null,'hbar');
+ w.append(el('span',label,'hbar-label'));
+ const t=el('div',null,'hbar-track');const f=document.createElement('div');f.className='hbar-fill';f.style.width=(max>0?Math.round(n/max*100):0)+'%';t.append(f);w.append(t);
+ w.append(el('b',n+' reg · '+approved+' approved · Rs '+amount,'hbar-val'));return w}
+async function loadStats(){const G=$('#graphs');G.textContent='';
+ try{const d=await api('/api/admin/stats');
+  const tot=d.days.reduce((a,x)=>a+x.amount,0),totReg=d.days.reduce((a,x)=>a+x.registrations,0),totAppr=d.days.reduce((a,x)=>a+x.approved,0);
+  const sum=el('div',null,'msg good');sum.textContent='Last 30 days: '+totReg+' registrations, '+totAppr+' approved, Rs '+tot.toLocaleString('en-US')+' collected.';G.append(sum);
+  G.append(el('h3','Registrations per day'));
+  const bars=el('div',null,'bars');const max=Math.max(1,...d.days.map(x=>x.registrations));
+  d.days.forEach(x=>{const b=el('div',null,'bar');
+   const ap=document.createElement('div');ap.className='bar-appr';ap.style.height=(x.approved/max*100)+'%';
+   const pe=document.createElement('div');pe.className='bar-pend';pe.style.height=((x.registrations-x.approved)/max*100)+'%';
+   b.append(ap,pe);b.title=x.date+': '+x.registrations+' registered, '+x.approved+' approved, Rs '+x.amount;bars.append(b)});
+  G.append(bars);
+  const leg=el('p',null,'hint');leg.textContent='Each bar is one day, oldest on the left, today on the right. Dark = approved, light = still pending.';G.append(leg);
+  G.append(el('h3','By category'));
+  const mc=Math.max(1,...(d.byCategory||[]).map(x=>x.n));
+  (d.byCategory||[]).forEach(x=>G.append(hbar(x.category||'—',x.n,x.approved,x.amount,mc)));
+  G.append(el('h3','By province'));
+  const mp=Math.max(1,...(d.byProvince||[]).map(x=>x.n));
+  (d.byProvince||[]).forEach(x=>G.append(hbar(x.province||'—',x.n,x.approved,x.amount,mp)));
+ }catch(e){G.append(el('div',e.message,'msg err'))}}
 $('#more').onclick=()=>{if(nextCursor)load(nextCursor)};
-document.querySelectorAll('#maintabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#maintabs button').forEach(x=>x.classList.toggle('on',x===b));['students','statement','backup'].forEach(t=>document.getElementById('tab-'+t).hidden=t!==b.dataset.t);if(b.dataset.t==='students')load()});
+document.querySelectorAll('#maintabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#maintabs button').forEach(x=>x.classList.toggle('on',x===b));['students','statement','backup','graphs'].forEach(t=>document.getElementById('tab-'+t).hidden=t!==b.dataset.t);if(b.dataset.t==='students')load();if(b.dataset.t==='graphs')loadStats()});
 $('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();return}
  if(st!=='pending'){st='pending';document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x.dataset.s==='pending'));await load()}
  const r=rowsCache.find(r=>norm(r.txn_id)===q);const L=$('#list');L.textContent='';
  if(!r){L.append(el('p','No pending student with this transaction ID.','hint'));return}
  L.append(cardEl(r))};
 $('#find').onkeydown=e=>{if(e.key==='Enter')$('#findbtn').click()};
-$('#export').onclick=async()=>{const o=$('#exportout');o.textContent='';try{const r=await fetch('/api/admin/export',{headers:{'x-admin-key':key}});if(!r.ok)throw new Error('Backup failed');const text=await r.text();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='nnc2027-test-backup.csv';a.click();const hc=r.headers.get('x-exported-rows')||r.headers.get('x-export-count');let n=hc!=null?parseInt(hc,10):NaN;if(isNaN(n)){const lines=text.split('\n').filter(l=>l.trim());n=Math.max(0,lines.length-1)}o.append(el('div','Exported '+n+' registration'+(n===1?'':'s')+'.','msg good'))}catch(e){alert(e.message)}};
+$('#export').onclick=async()=>{const o=$('#exportout');o.textContent='';try{const r=await fetch('/api/admin/export',{headers:authHeaders()});if(!r.ok)throw new Error('Backup failed');const text=await r.text();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='nnc2027-test-backup.csv';a.click();const hc=r.headers.get('x-exported-rows')||r.headers.get('x-export-count');let n=hc!=null?parseInt(hc,10):NaN;if(isNaN(n)){const lines=text.split('\n').filter(l=>l.trim());n=Math.max(0,lines.length-1)}o.append(el('div','Exported '+n+' registration'+(n===1?'':'s')+'.','msg good'))}catch(e){alert(e.message)}};
 async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;const reason=prompt(action==='approve'?'Reason for approval:':'Reason for rejection:',action==='approve'?'Payment verified in statement':'Payment could not be verified');if(reason===null||!reason.trim())return;try{await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action,reason:reason.trim()})});load()}catch(e){alert(e.message)}}
-$('#in').onclick=()=>{key=$('#key').value;sessionStorage.setItem('k',key);load()};
+// Login: personal keys go through /api/admin/login (returns a 7-day session token);
+// the legacy shared admin key logs in the same way and keeps using x-admin-key.
+$('#in').onclick=async()=>{const k=$('#key').value.trim();if(!k)return;
+ try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:k})});const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Wrong key.');
+  who=d.name;role=d.role||'admin';
+  if(d.token){token=d.token;key='';sessionStorage.setItem('t',token);sessionStorage.removeItem('k')}
+  else{key=k;token='';sessionStorage.setItem('k',key);sessionStorage.removeItem('t')}
+  load()}catch(e){alert(e.message)}};
 document.querySelectorAll('#statustabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
 async function pdfText(file){
  if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='/vendor/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF reader failed to load.'));document.head.append(s)})}
@@ -153,5 +211,5 @@ function showSrc(k){document.querySelectorAll('.src').forEach(x=>x.classList.tog
 document.querySelectorAll('.src').forEach(b=>b.onclick=()=>{showSrc(b.dataset.src);setStep(2)});
 $('#csv').addEventListener('focus',()=>setStep(3));
 showSrc('easypaisa');
-if(key)load();
+if(token||key)load();
 </script></main></body></html>

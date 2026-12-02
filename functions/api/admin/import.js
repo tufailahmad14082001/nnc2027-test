@@ -1,4 +1,4 @@
-import { json, guard, sha, acceptableFees, readJson } from '../../../lib/util.js';
+import { json, guardAdmin, sha, acceptableFees, readJson } from '../../../lib/util.js';
 // PREVIEW ONLY — this endpoint never changes a registration status and never issues a QR token.
 // Paste a bank / Easypaisa / JazzCash statement. A pending student becomes a match CANDIDATE when
 // ONE statement unit contains BOTH their transaction ID (as a whole token, never inside a longer
@@ -15,7 +15,8 @@ const norm = l => ({ raw: l, alnum: l.toUpperCase().replace(/[^A-Z0-9]/g, ''),
   tokens: l.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean),
   nums: (l.match(NUM_RE) || []).map(x => parseFloat(x.replace(/,/g, ''))) });
 export async function onRequestPost({ request, env }) {
-  const denied = await guard(request, env); if (denied) return denied;
+  // Statement matching is a finance action: viewers (President view-only) get 403.
+  const auth = await guardAdmin(request, env, true); if (auth instanceof Response) return auth;
   const b = await readJson(request, 2 * 1024 * 1024);
   if (b instanceof Response) return b;
   const rawLines = String(b.csv || '').split(/\r?\n/).slice(0, 20000);

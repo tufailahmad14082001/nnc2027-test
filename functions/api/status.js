@@ -6,7 +6,7 @@ export async function onRequestPost({ request, env }) {
   const mobile = normMobile(b.mobile);
   const code = String(b.code || '').trim().toUpperCase().slice(0, 30);
   const txn = normTxn(b.txn || b.txn_id || '');
-  const SEL = 'SELECT name,mobile,status,fee,qr_token,used_at,code,note FROM registrations ';
+  const SEL = 'SELECT name,mobile,status,fee,qr_token,used_at,code,note,category,institution,gender,cnic FROM registrations ';
   let r = null;
   if (code) {
     if (await limited(env, 'st:' + ip, 15, 600) || await limited(env, 'stc:' + code, 8, 600))
@@ -26,5 +26,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Enter your registration code, or your transaction ID.' }, 400);
   }
   return json({ name: r.name, status: r.status, fee: r.fee, code: r.code, note: r.status === 'rejected' ? r.note : null,
+    category: r.category || null, institution: r.institution || null,
+    gender: r.gender || null, cnic: r.cnic || null,
     token: r.status === 'approved' ? r.qr_token : null, used: !!r.used_at });
 }

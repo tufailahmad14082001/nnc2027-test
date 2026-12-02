@@ -1,10 +1,11 @@
-import { json, guard } from '../../../lib/util.js';
+import { json, guardAdmin } from '../../../lib/util.js';
 // Cursor (keyset) pagination (audit P1-3, Phase 2): ?status=pending&cursor=<last id>&limit=<n>.
 // limit defaults to 50, max 100. Rows are ordered created_at DESC, id DESC; the cursor is
 // the id of the last row of the previous page. nextCursor is null when there are no more rows.
-const COLS = 'id,code,name,mobile,category,institution,city,fee,period,txn_id,method,matched_line,note,used_at,created_at';
+// Read-only: viewers (President view-only login) are allowed too.
+const COLS = 'id,code,name,mobile,email,province,gender,cnic,category,institution,city,fee,period,txn_id,method,matched_line,note,used_at,created_at,decided_by';
 export async function onRequestGet({ request, env }) {
-  const denied = await guard(request, env); if (denied) return denied;
+  const auth = await guardAdmin(request, env, false); if (auth instanceof Response) return auth;
   const p = new URL(request.url).searchParams;
   const s = p.get('status') || 'pending';
   if (!['pending', 'approved', 'rejected'].includes(s)) return json({ error: 'Bad status.' }, 400);

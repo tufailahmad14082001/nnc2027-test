@@ -1,6 +1,7 @@
 // Run from the project folder:  node --no-warnings tests/local-test.mjs   (Node 22+)
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 const root = process.cwd().split(String.fromCharCode(92)).join('/') + '/';
 const db = new DatabaseSync(':memory:'); db.exec(fs.readFileSync(root + 'schema.sql', 'utf8'));
@@ -15,11 +16,12 @@ const env = { DB, ADMIN_KEY: 'adminsecretadminsecret', GATE_KEY: 'gatesecretgate
 const I = p => import(pathToFileURL(root + p).href);
 const reg = await I('functions/api/register.js'), imp = await I('functions/api/admin/import.js'), dec = await I('functions/api/admin/decide.js'), con = await I('functions/api/admin/confirm.js'),
   scan = await I('functions/api/scan.js'), exp = await I('functions/api/admin/export.js'), lst = await I('functions/api/admin/list.js'), sta = await I('functions/api/status.js'),
-  cfg = await I('functions/api/config.js'), mw = await I('functions/api/_middleware.js');
+  cfg = await I('functions/api/config.js'), mw = await I('functions/api/_middleware.js'),
+  lgn = await I('functions/api/admin/login.js'), sts = await I('functions/api/admin/stats.js');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL:', m)); };
 const rq = (body, h = {}, method = 'POST') => new Request('http://x/', { method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': h.ip || '1.1.1.1', ...h }, body: method === 'GET' ? undefined : JSON.stringify(body) });
 let n = 0;
-const base = o => ({ name: 'Ayesha Bibi', father: 'Ali', gender: 'Female', cnic: '', mobile: '0300' + String(1000000 + (++n)), email: 'a@b.pk', province: 'KP', city: 'Peshawar', institution: 'KMU', designation: '', pnc: '', category: 'Student', method: 'Easypaisa', txn_id: 'T' + (59096780000 + n), consent: true, ...o });
+const base = o => ({ name: 'Ayesha Bibi', father: 'Ali', gender: 'Female', cnic: '', mobile: '0300' + String(1000000 + (++n)), email: 'a@b.pk', province: 'Khyber Pakhtunkhwa', city: 'Peshawar', institution: 'KMU', designation: '', pnc: '', category: 'Student', method: 'Easypaisa', txn_id: 'T' + (59096780000 + n), consent: true, ...o });
 const R = async (o, ip) => { const r = await reg.onRequestPost({ request: rq(base(o), { ip: ip || '9.9.9.' + n }), env }); return [r.status, await r.json()]; };
 const A = { 'x-admin-key': env.ADMIN_KEY };
 const IMP = async csv => (await imp.onRequestPost({ request: rq({ csv }, A), env })).json();
@@ -41,9 +43,17 @@ let big2 = await sta.onRequestPost({ request: new Request('http://x/', { method:
 big2 = await scan.onRequestPost({ request: new Request('http://x/', { method: 'POST', headers: { 'x-admin-key': env.GATE_KEY }, body: huge }), env }); ok(big2.status === 413, 'scan oversize 413: ' + big2.status);
 big2 = await imp.onRequestPost({ request: new Request('http://x/', { method: 'POST', headers: A, body: huge }), env }); ok(big2.status === 413, 'import oversize 413: ' + big2.status);
 
-// privacy (Phase 2): gender optional, payment method allowlisted, father/CNIC not required/stored
+// privacy + dropdowns: gender optional (Male/Female only), province allowlisted (4 provinces),
+// father's name never stored, CNIC optional (13 digits, stored normalised)
 [s, a] = await R({ gender: '', father: '', cnic: '35202-1234567-1', txn_id: 'PRIV00000001', mobile: '03011000020' }); ok(s === 200, 'register without gender/father ok: ' + s);
-ok(row(a.code).gender === '' && (row(a.code).father === null || row(a.code).father === '') && (row(a.code).cnic === null || row(a.code).cnic === ''), 'father/cnic ignored, not stored');
+ok(row(a.code).gender === '' && (row(a.code).father === null || row(a.code).father === '') && row(a.code).cnic === '3520212345671', 'father ignored, CNIC stored normalised to 13 digits');
+[s, a] = await R({ gender: 'Other', txn_id: 'PRIV00000004', mobile: '03011000023' }); ok(s === 200 && row(a.code).gender === '', 'gender Other stored as empty');
+[s, a] = await R({ gender: 'Custom', txn_id: 'PRIV00000005', mobile: '03011000024' }); ok(s === 200 && row(a.code).gender === '', 'gender Custom stored as empty');
+[s, a] = await R({ gender: 'Prefer not to say', txn_id: 'PRIV00000006', mobile: '03011000025' }); ok(s === 200 && row(a.code).gender === '', 'gender Prefer not to say stored as empty');
+[s] = await R({ province: 'KP', txn_id: 'PRIV00000007', mobile: '03011000026' }); ok(s === 400, 'province KP rejected (not one of the 4): ' + s);
+[s] = await R({ province: 'Punjab', txn_id: 'PRIV00000008', mobile: '03011000027' }); ok(s === 200, 'province Punjab accepted: ' + s);
+[s] = await R({ cnic: '35202-123456-1', txn_id: 'PRIV00000009', mobile: '03011000028' }); ok(s === 400, 'CNIC with 12 digits rejected: ' + s);
+[s] = await R({ cnic: '35202-1234567-A', txn_id: 'PRIV00000010', mobile: '03011000029' }); ok(s === 400, 'CNIC with a letter rejected: ' + s);
 [s] = await R({ method: 'Cash', txn_id: 'PRIV00000002', mobile: '03011000021' }); ok(s === 400, 'unknown payment method rejected: ' + s);
 [s] = await R({ method: 'Bank transfer', txn_id: 'PRIV00000003', mobile: '03011000022' }); ok(s === 200, 'Bank transfer accepted: ' + s);
 
@@ -142,7 +152,8 @@ q = await dec.onRequestPost({ request: rq({ action: 'approve', id: M.id }, A), e
 q = await dec.onRequestPost({ request: rq({ action: 'reject', id: M.id }, A), env }); ok(q.status === 400, 'reject without reason rejected: ' + q.status);
 ok(decCount(M.id) === 1, 'manual approve writes one decisions row');
 const dM = db.prepare('SELECT * FROM decisions WHERE reg_id=?').get(M.id);
-ok(dM.actor === 'admin' && dM.action === 'approve' && dM.old_status === 'pending' && dM.new_status === 'approved' && dM.reason === 'manual review', 'decisions row fields: ' + JSON.stringify(dM));
+ok(dM.actor === 'Admin' && dM.action === 'approve' && dM.old_status === 'pending' && dM.new_status === 'approved' && dM.reason === 'manual review', 'decisions row fields: ' + JSON.stringify(dM));
+ok(row(a.code).decided_by === 'Admin', 'decided_by recorded on approve');
 // scan
 const tok = row(a.code).qr_token; const G = { 'x-admin-key': env.GATE_KEY };
 const S = async (t, h = G) => (await scan.onRequestPost({ request: rq({ token: t }, h), env })).json();
@@ -156,7 +167,8 @@ await dec.onRequestPost({ request: rq({ action: 'reject', id: M2.id, note: 'x', 
 ok((await S(tok2)).result === 'invalid', 'rejected token invalid at gate');
 ok(decCount(M2.id) === 2, 'approve + reject both logged for M2');
 const dM2 = db.prepare("SELECT * FROM decisions WHERE reg_id=? AND action='reject'").get(M2.id);
-ok(dM2 && dM2.actor === 'admin' && dM2.old_status === 'approved' && dM2.new_status === 'rejected' && dM2.reason === 'payment not verified', 'reject of approved pass logged: ' + JSON.stringify(dM2));
+ok(dM2 && dM2.actor === 'Admin' && dM2.old_status === 'approved' && dM2.new_status === 'rejected' && dM2.reason === 'payment not verified', 'reject of approved pass logged: ' + JSON.stringify(dM2));
+ok(row(M2.code).decided_by === 'Admin', 'decided_by recorded on reject');
 // reject of used pass refused
 q = await dec.onRequestPost({ request: rq({ action: 'reject', id: M.id, reason: 'test' }, A), env }); ok(q.status === 409, 'cannot reject used pass');
 // re-approve a rejected row whose mobile/txn was re-registered -> 409 not 500
@@ -282,4 +294,95 @@ const csv2 = await ex2.text();
 ok(Number(ex2.headers.get('x-exported-rows')) === totalN2, 'batched export header row count: ' + ex2.headers.get('x-exported-rows') + ' of ' + totalN2);
 ok(!ex2.headers.get('x-export-incomplete'), 'batched export not flagged incomplete');
 ok(csv2.split('\n').length === totalN2 + 1, 'batched export CSV has every row: ' + csv2.split('\n').length + ' lines');
+// ---- Per-person logins + President view-only ----
+// (Node crypto SHA-256 hex must match the Worker's crypto.subtle SHA-256 hex —
+// this insert + login round-trip proves they agree.)
+const mkUser = (name, role, key) => {
+  const id = 'u-' + name.replace(/\s+/g, '-').toLowerCase();
+  db.prepare('INSERT INTO admin_users(id,name,role,key_hash,created_at) VALUES(?,?,?,?,?)')
+    .run(id, name, role, createHash('sha256').update(key, 'utf8').digest('hex'), new Date().toISOString());
+  return id;
+};
+mkUser('Khaista Rehman', 'viewer', 'NNC27-VIEWER-TESTKEY1');
+mkUser('Finance One', 'admin', 'NNC27-ADMIN-TESTKEY1');
+const login = async key => { const r = await lgn.onRequestPost({ request: rq({ key }), env }); return [r.status, await r.json()]; };
+let [ls, lb] = await login('NNC27-VIEWER-TESTKEY1');
+ok(ls === 200 && lb.role === 'viewer' && lb.name === 'Khaista Rehman' && typeof lb.token === 'string' && lb.token.length >= 20, 'viewer login ok: ' + JSON.stringify(lb));
+const viewerTok = lb.token;
+[ls, lb] = await login('NNC27-ADMIN-TESTKEY1');
+ok(ls === 200 && lb.role === 'admin' && lb.name === 'Finance One' && lb.token, 'admin login ok');
+const adminTok = lb.token;
+[ls, lb] = await login('NNC27-WRONG-KEYXXXX');
+ok(ls === 401, 'wrong login key rejected: ' + ls);
+[ls, lb] = await login(env.ADMIN_KEY);
+ok(ls === 200 && lb.legacy === true && lb.role === 'admin' && lb.token === null, 'legacy admin key logs in without a session');
+const V = { 'x-session': viewerTok }, AT = { 'x-session': adminTok };
+ok((await lst.onRequestGet({ request: rq(null, V, 'GET'), env })).status === 200, 'viewer list ok');
+ok((await exp.onRequestGet({ request: rq(null, V, 'GET'), env })).status === 200, 'viewer export ok');
+ok((await sts.onRequestGet({ request: rq(null, V, 'GET'), env })).status === 200, 'viewer stats ok');
+// viewer cannot decide / confirm / import
+[s, a] = await R({ txn_id: 'VIEWER0000001', mobile: '03055000001' }); const VW = row(a.code);
+q = await dec.onRequestPost({ request: rq({ action: 'approve', id: VW.id, reason: 'x' }, V), env }); ok(q.status === 403, 'viewer decide rejected: ' + q.status);
+ok(row(VW.code).status === 'pending', 'viewer decide changed nothing');
+const CONFt = async (ids, reason, h) => { const r = await con.onRequestPost({ request: rq({ ids, reason }, h), env }); return [r.status, await r.json()]; };
+let [csV] = await CONFt([VW.id], 'x', V); ok(csV === 403, 'viewer confirm rejected: ' + csV);
+let impV = await imp.onRequestPost({ request: rq({ csv: 'x' }, V), env }); ok(impV.status === 403, 'viewer import rejected: ' + impV.status);
+// admin session CAN decide, and the actor name + decided_by are recorded
+q = await dec.onRequestPost({ request: rq({ action: 'approve', id: VW.id, reason: 'session approve' }, AT), env }); ok(q.status === 200, 'admin session decide ok: ' + q.status);
+ok(row(VW.code).status === 'approved' && row(VW.code).decided_by === 'Finance One', 'decided_by is the admin name');
+ok(db.prepare('SELECT actor FROM decisions WHERE reg_id=?').get(VW.id).actor === 'Finance One', 'decisions actor is the admin name');
+
+// ---- Stats endpoint ----
+let stR = await sts.onRequestGet({ request: rq(null, AT, 'GET'), env });
+let stJ = await stR.json();
+ok(stR.status === 200 && stJ.ok === true && Array.isArray(stJ.days) && stJ.days.length === 30, 'stats returns 30 days');
+ok(stJ.days.every(d => typeof d.date === 'string' && typeof d.registrations === 'number' && typeof d.approved === 'number' && typeof d.amount === 'number'), 'stats day shape');
+const todayStr = new Date().toISOString().slice(0, 10);
+const todayRow = stJ.days.find(d => d.date === todayStr);
+ok(todayRow && todayRow.registrations > 0, 'stats today bucket has registrations');
+ok(Array.isArray(stJ.byCategory) && stJ.byCategory.length > 0 && stJ.byCategory.every(x => typeof x.n === 'number' && typeof x.approved === 'number' && typeof x.amount === 'number'), 'stats byCategory shape');
+ok(Array.isArray(stJ.byProvince) && stJ.byProvince.length > 0 && stJ.byProvince.every(x => typeof x.n === 'number'), 'stats byProvince shape');
+ok((await sts.onRequestGet({ request: rq(null, {}, 'GET'), env })).status === 401, 'stats requires auth');
+// expired session is refused, and a bad token never falls through to the legacy key
+db.prepare("UPDATE sessions SET expires_at='2000-01-01T00:00:00.000Z' WHERE token=?").run(viewerTok);
+ok((await lst.onRequestGet({ request: rq(null, V, 'GET'), env })).status === 401, 'expired session rejected');
+ok((await lst.onRequestGet({ request: rq(null, { 'x-session': 'no-such-token' }, 'GET'), env })).status === 401, 'unknown session token rejected');
+
+// ---- Status returns category/institution/gender/cnic ----
+[s, a] = await R({ txn_id: 'STATUSFLD0001', mobile: '03055000002', gender: 'Female', cnic: '35202-1234567-1', category: 'Intern', institution: 'AKU' });
+const SF = row(a.code);
+await dec.onRequestPost({ request: rq({ action: 'approve', id: SF.id, reason: 'fields test' }, A), env });
+let stF = await sta.onRequestPost({ request: rq({ code: a.code, mobile: '03055000002' }), env });
+let stFd = await stF.json();
+ok(stF.status === 200 && stFd.category === 'Intern' && stFd.institution === 'AKU' && stFd.gender === 'Female' && stFd.cnic === '3520212345671', 'status returns category/institution/gender/cnic: ' + JSON.stringify(stFd));
+
+// ---- Markup: accordion, scan choice-first, premium pass, dropdowns, graphs ----
+const read = p => fs.readFileSync(root + p, 'utf8');
+for (const p of ['public/admin.html', 'public/demo/admin.html']) {
+  const h = read(p);
+  ok(h.includes('acc-head') && h.includes('acc-body') && h.includes('tab-graphs') && h.includes('loadStats') && h.includes('whoami') && h.includes('View only') && h.includes('/api/admin/login'), 'admin markup ' + p);
+}
+for (const p of ['public/scan.html', 'public/demo/scan.html']) {
+  const h = read(p);
+  ok(h.includes('Scan with camera') && h.includes('Enter code manually') && h.includes('showResult'), 'scan choice-first markup ' + p);
+}
+for (const p of ['public/pass.html', 'public/demo/pass.html']) {
+  const h = read(p);
+  ok(h.includes('passtype') && h.includes('OFFICIAL GATE PASS') && h.includes('qr-logo') && h.includes('CorrectLevel.H') && h.includes('Bring your CNIC'), 'premium pass markup ' + p);
+}
+for (const p of ['public/register.html', 'public/demo/index.html']) {
+  const h = read(p);
+  const psel = h.match(/<select id="province"[^>]*>([\s\S]*?)<\/select>/);
+  ok(psel && ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan'].every(x => psel[1].includes(x)), 'province 4 options in ' + p);
+  const gsel = h.match(/<select id="gender"[^>]*>([\s\S]*?)<\/select>/);
+  ok(gsel && gsel[1].includes('<option>Male</option>') && gsel[1].includes('<option>Female</option>') && !gsel[1].includes('Custom') && !gsel[1].includes('Prefer not to say') && !gsel[1].includes('Other'), 'gender exactly Male/Female in ' + p);
+  ok(h.includes('id="cnic"'), 'CNIC field in ' + p);
+}
+ok(read('public/demo/index.html').includes('used only for gate identity checks'), 'demo form states CNIC use');
+ok(read('public/demo/privacy.html').includes('used only for gate identity checks'), 'privacy states CNIC use');
+// demo source and deployed demo copy stay in sync (only the logo src differs)
+const normLogo = s => s.split('https://nnc2027.pages.dev/images/nsm-logo.png').join('images/nsm-logo.png');
+for (const p of ['admin.html', 'scan.html', 'pass.html', 'index.html', 'app.css']) {
+  ok(normLogo(read('public/demo/' + p)) === fs.readFileSync(root + '../nnc2027-demo/' + p, 'utf8'), 'demo source in sync: ' + p);
+}
 console.log(`passed ${pass}, failed ${fail}`);

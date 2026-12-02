@@ -192,6 +192,50 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .passcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;word-break:break-all;color:var(--mut)}
 
+/* ---- Premium QR gate pass ---- */
+.passcard.premium{padding:0;overflow:hidden;border:2px solid var(--gold)}
+.pass-head{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:16px 18px;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pass-head .pass-logo{width:64px;height:64px;border-radius:50%;background:#fff;object-fit:cover;padding:3px;flex:none;border:2px solid var(--gold)}
+.pass-head h2{color:#fff;margin:0;font-size:1.05rem}
+.pass-org{margin:.2em 0 0;font-size:.8rem;opacity:.92}
+.passtype{display:inline-block;margin-top:8px;font-size:.72rem;font-weight:700;letter-spacing:.14em;color:var(--gold);border:1px solid var(--gold);border-radius:999px;padding:4px 12px}
+.pass-name{font-weight:700;font-size:1.25rem;margin:16px 12px 2px;color:var(--navy)}
+.pass-cat{margin:2px 12px 0;color:var(--mut);font-size:.92rem}
+.pass-pill{display:inline-block;margin:12px auto 0;padding:.35em .9em;border-radius:999px;background:var(--ok-bg);color:var(--ok-text);font-weight:700;font-size:.85rem;letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pass-pill.used{background:var(--warn-bg);color:var(--warn-text)}
+.pass-qrwrap{position:relative;width:272px;max-width:100%;margin:14px auto 4px}
+.pass-qrwrap #qr{margin:0;width:100%}
+.qr-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:#fff;padding:4px;object-fit:cover;border:2px solid var(--gold);box-shadow:0 0 0 2px #fff}
+.passcard.premium .passcode{margin:10px 18px 0}
+.pass-details{margin:14px 18px 4px;border-top:1px solid var(--line);text-align:left}
+.pass-row{display:flex;justify-content:space-between;gap:12px;padding:.55em 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.pass-row span{color:var(--mut)}
+.pass-foot{margin:14px 18px 18px;font-size:.85rem;color:var(--mut)}
+
+/* ---- Admin accordion rows ---- */
+.acc-head{display:flex;align-items:center;gap:10px;width:100%;padding:2px 0;cursor:pointer;color:inherit}
+.acc-head .avatar{width:40px;height:40px;font-size:.92rem}
+.acc-head .who{flex:1;min-width:0;text-align:left}
+.acc-head .who b{display:block;font-size:1rem;font-weight:700;overflow-wrap:anywhere}
+.acc-head .who small{color:var(--mut)}
+.acc-fee{flex:none;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.acc-chev{flex:none;color:var(--mut);transition:transform .15s;font-size:1.1rem}
+.acc.open .acc-chev{transform:rotate(180deg)}
+.acc-body{border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
+.acc-body .row{margin-top:4px}
+
+/* ---- Admin graphs ---- */
+.whoami{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:.92rem}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;margin:12px 0 4px}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column-reverse;height:100%}
+.bar-appr{background:var(--teal)}
+.bar-pend{background:#cfe0df}
+.hbar{display:flex;align-items:center;gap:10px;margin:8px 0}
+.hbar-label{flex:0 0 130px;font-size:.9rem}
+.hbar-track{flex:1;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.hbar-fill{height:100%;background:var(--teal)}
+.hbar-val{flex:none;font-size:.85rem;font-variant-numeric:tabular-nums}
+
 /* ---- Scan result ---- */
 .big{
   font-size:1.6rem;font-weight:700;text-align:center;

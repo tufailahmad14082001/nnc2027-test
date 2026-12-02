@@ -10,10 +10,11 @@
 <label for="name">Full name *</label><input id="name" required>
 <label for="mobile">Mobile number * (03XXXXXXXXX)</label><input id="mobile" inputmode="tel" required>
 <label for="email">Email *</label><input id="email" type="email" required>
-<label for="province">Province *</label><input id="province" required>
+<label for="province">Province *</label><select id="province" required><option value="">Select</option><option>Punjab</option><option>Sindh</option><option>Khyber Pakhtunkhwa</option><option>Balochistan</option></select>
 <label for="city">City *</label><input id="city" required>
 <label for="institution">College / University / Institution *</label><input id="institution" required>
-<label for="gender">Gender (optional)</label><select id="gender"><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
+<label for="gender">Gender (optional)</label><select id="gender"><option value="">Select gender</option><option>Female</option><option>Male</option></select>
+<label for="cnic">CNIC number (optional)</label><input id="cnic" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="35202-1234567-1">
 <div id="profields" hidden>
 <label for="designation">Designation</label><input id="designation">
 <label for="pnc">PNC / PNMC registration number</label><input id="pnc">
@@ -29,7 +30,7 @@ const $=id=>document.getElementById(id);
 function togglePro(){const v=$('category').value,show=v==='Staff Nurse'||v==='Registered Nurse';$('profields').hidden=!show;if(!show){$('designation').value='';$('pnc').value=''}}
 $('category').addEventListener('change',togglePro);togglePro();
 $('f').addEventListener('submit',async e=>{e.preventDefault();$('go').disabled=true;const out=$('out');out.textContent='';
- const b={};['name','mobile','email','province','city','institution','gender','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
+ const b={};['name','mobile','email','province','city','institution','gender','cnic','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
  try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
   const m=document.createElement('div');
   if(!r.ok){m.className='msg err';m.textContent=d.error||'Something went wrong.'}

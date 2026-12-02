@@ -14,9 +14,16 @@
 <h2 class="page-title">Gate scanner</h2>
 <div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><button id="in">Start scanning</button></div>
 <div id="app" hidden>
-  <div class="card"><div id="reader"></div><p class="hint" style="text-align:center">Point the camera at the student's QR pass</p></div>
+  <div class="card" id="choice"><button id="modeCam">Scan with camera</button><button id="modeMan" class="sec">Enter code manually</button></div>
+  <div id="camMode" hidden>
+    <div class="card"><div id="reader"></div><p class="hint" style="text-align:center">Point the camera at the student's QR pass</p></div>
+    <button id="backCam" class="sec">Back</button>
+  </div>
+  <div id="manMode" hidden>
+    <div class="card flat"><label for="man">Type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div>
+    <button id="backMan" class="sec">Back</button>
+  </div>
   <div id="res" aria-live="polite"></div>
-  <div class="card flat"><label for="man">Or type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div>
 </div>
 <script>
 const $=s=>document.querySelector(s);let key='',busy=false;
@@ -50,7 +57,14 @@ async function check(token){if(busy)return;busy=true;
  try{const x=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({token})});const d=await x.json();showResult(d)}
  catch{const r=$('#res');r.textContent='';const b=document.createElement('div');b.className='big bad';b.textContent='No connection';r.append(b)}
  setTimeout(()=>busy=false,2500)}
-$('#in').onclick=()=>{key=$('#key').value;$('#login').hidden=true;$('#app').hidden=false;
- const s=new Html5Qrcode('reader');s.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or type the code below.'})};
+let scanner=null;
+function showChoice(){$('#choice').hidden=false;$('#camMode').hidden=true;$('#manMode').hidden=true}
+async function stopCamera(){if(!scanner)return;try{await scanner.stop();await scanner.clear()}catch{}scanner=null}
+function startCamera(){scanner=new Html5Qrcode('reader');scanner.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or go back and enter the code manually.'})}
+$('#in').onclick=()=>{key=$('#key').value;$('#login').hidden=true;$('#app').hidden=false;showChoice()};
+$('#modeCam').onclick=()=>{$('#choice').hidden=true;$('#camMode').hidden=false;startCamera()};
+$('#modeMan').onclick=()=>{$('#choice').hidden=true;$('#manMode').hidden=false};
+$('#backCam').onclick=async()=>{await stopCamera();showChoice()};
+$('#backMan').onclick=()=>showChoice();
 $('#chk').onclick=()=>check($('#man').value);
 </script></main></body></html>
