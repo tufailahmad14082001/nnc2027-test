@@ -49,7 +49,7 @@ Deploy to a NEW project (nnc2027-test) first. Do not overwrite your live site un
 - Core flow tested locally with a real SQLite database standing in for D1:
   register, duplicate transaction ID refused, server-side fees, statement
   match-and-approve, QR pass issue, gate scan once then refused second time,
-  manual approve/reject, re-register after reject, rate limiting. 33 checks passed.
+  manual approve/reject, re-register after reject, rate limiting. 1552 checks passed.
 - Fixes applied in this folder: QR libraries are now vendored in
   public/vendor/ (no CDN dependency); security headers added
   (public/_headers); robots.txt blocks search engines and every page is

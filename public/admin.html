@@ -14,7 +14,8 @@
 <div class="tabs" id="statustabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
 <input id="find" type="search" placeholder="Find by transaction ID">
 <button id="findbtn" class="sec">Find</button>
-<div id="list"></div></div>
+<div id="list"></div>
+<button id="more" class="sec" hidden>Load more</button></div>
 <div id="tab-statement" hidden>
 <div class="steps"><span data-n="1" class="on">Choose source</span><span data-n="2">Copy from app</span><span data-n="3">Paste &amp; match</span></div>
 <div class="srcs">
@@ -25,11 +26,18 @@
 <textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
 <input id="file" type="file" accept=".csv,.txt,.pdf" style="margin-top:8px">
 <pre id="pdfprev" class="example" hidden></pre>
-<button id="imp">Match and approve</button><div id="impout"></div></div>
+<button id="imp">Preview matches</button><div id="impout"></div>
+<div id="preview" hidden>
+<div id="prevtable"></div>
+<div id="confirmbox">
+<input id="reason" type="text" placeholder="Reason for approval (required)" style="margin-top:1em">
+<button id="confirm" class="ok">Confirm selected approvals</button>
+<div id="confirmout"></div>
+</div></div></div>
 <div id="tab-backup" hidden>
 <h2>Backup</h2>
 <p class="hint">Download the full list of every registration — pending, approved and rejected — as a CSV file you can open in Excel. Keep a copy off this system.</p>
-<button id="export">Download backup (CSV)</button></div></div>
+<button id="export">Download backup (CSV)</button><div id="exportout"></div></div></div>
 <script>
 const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',st='pending';
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
@@ -53,12 +61,14 @@ function cardEl(r){const c=el('div',null,'card');
  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>act(r.id,'approve');row.append(a)}
  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>act(r.id,'reject');row.append(x)}
  c.append(row);return c}
-function showRows(rows){const L=$('#list');L.textContent='';if(!rows.length)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
-async function load(){try{const d=await api('/api/admin/list?status='+st);$('#login').hidden=true;$('#app').hidden=false;
+let nextCursor=null;
+function showRows(rows,append){const L=$('#list');if(!append)L.textContent='';if(!rows.length&&!append)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
+async function load(cursor){try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;
  const C={};d.counts.forEach(x=>C[x.status]=x);
  const set=(n,rs,v)=>{$(n).textContent=v? v.n:0;$(rs).textContent='Rs '+((v&&v.total)||0)};
  set('#st-appr','#st-appr-rs',C.approved);set('#st-pend','#st-pend-rs',C.pending);set('#st-rej','#st-rej-rs',C.rejected);
- rowsCache=d.rows;showRows(d.rows)}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+ rowsCache=cursor?rowsCache.concat(d.rows):d.rows;showRows(d.rows,!!cursor);nextCursor=d.nextCursor||null;$('#more').hidden=!nextCursor}catch(e){sessionStorage.removeItem('k');$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
+$('#more').onclick=()=>{if(nextCursor)load(nextCursor)};
 document.querySelectorAll('#maintabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#maintabs button').forEach(x=>x.classList.toggle('on',x===b));['students','statement','backup'].forEach(t=>document.getElementById('tab-'+t).hidden=t!==b.dataset.t);if(b.dataset.t==='students')load()});
 $('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();return}
  if(st!=='pending'){st='pending';document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x.dataset.s==='pending'));await load()}
@@ -66,7 +76,7 @@ $('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();ret
  if(!r){L.append(el('p','No pending student with this transaction ID.','hint'));return}
  L.append(cardEl(r))};
 $('#find').onkeydown=e=>{if(e.key==='Enter')$('#findbtn').click()};
-$('#export').onclick=async()=>{try{const r=await fetch('/api/admin/export',{headers:{'x-admin-key':key}});if(!r.ok)throw new Error('Backup failed');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='nnc2027-test-backup.csv';a.click()}catch(e){alert(e.message)}};
+$('#export').onclick=async()=>{const o=$('#exportout');o.textContent='';try{const r=await fetch('/api/admin/export',{headers:{'x-admin-key':key}});if(!r.ok)throw new Error('Backup failed');const text=await r.text();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='nnc2027-test-backup.csv';a.click();const hc=r.headers.get('x-exported-rows')||r.headers.get('x-export-count');let n=hc!=null?parseInt(hc,10):NaN;if(isNaN(n)){const lines=text.split('\n').filter(l=>l.trim());n=Math.max(0,lines.length-1)}o.append(el('div','Exported '+n+' registration'+(n===1?'':'s')+'.','msg good'))}catch(e){alert(e.message)}};
 async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action})});load()}
 $('#in').onclick=()=>{key=$('#key').value;sessionStorage.setItem('k',key);load()};
 document.querySelectorAll('#statustabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
@@ -74,6 +84,7 @@ async function pdfText(file){
  if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='/vendor/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF reader failed to load.'));document.head.append(s)})}
  pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+ if(pdf.numPages>50)throw new Error('LIMIT:This PDF has '+pdf.numPages+' pages — statements over 50 pages are not accepted. Please upload a shorter statement or use the Find box on the Students tab to approve this student instead.');
  const pages=[];
  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();pages.push(...pageLines(tc))}
  return pages.join('\n')}
@@ -85,17 +96,49 @@ function pageLines(tc){
  if(cur.length)lines.push(cur);
  return lines.map(l=>l.sort((a,b)=>a.x-b.x).map(p=>p.str).join(' '))}
 $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
- const o=$('#impout');o.textContent='';$('#pdfprev').hidden=true;
- if(/\.pdf$/i.test(f.name)){try{const txt=await pdfText(f);
+ const o=$('#impout');o.textContent='';$('#pdfprev').hidden=true;$('#preview').hidden=true;$('#prevtable').textContent='';$('#confirmout').textContent='';
+ if(/\.pdf$/i.test(f.name)){
+  if(f.size>5*1024*1024){o.append(el('div','This PDF is larger than 5 MB. Please upload a smaller statement or use the Find box on the Students tab to approve this student instead.','msg err'));return}
+  try{const txt=await pdfText(f);
    if(!txt.trim()){o.append(el('div','This PDF has no readable text — it may be a scanned image. Please use the Find box on the Students tab to approve this student instead.','msg err'));return}
    $('#csv').value=txt;
    const lines=txt.split('\n').filter(l=>l.trim());
    const pv=$('#pdfprev');pv.hidden=false;pv.textContent=lines.slice(0,8).join('\n')+(lines.length>8?'\n… ('+lines.length+' lines read)':'');
    setStep(3);
-  }catch(err){o.append(el('div','Could not read this PDF. Please use the Find box on the Students tab to approve this student instead.','msg err'))}}
+  }catch(err){const m=String(err&&err.message||'');o.append(el('div',m.indexOf('LIMIT:')===0?m.slice(6):'Could not read this PDF. Please use the Find box on the Students tab to approve this student instead.','msg err'))}}
  else{$('#csv').value=await f.text()}};
-$('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});
- const m=el('div',null,'msg good');m.append(el('b','Approved: '+d.approved.length+'  ·  Not matched: '+d.left.length));d.approved.forEach(a=>m.append(el('small',(a.nameSeen===false?'⚠ CHECK SENDER — ':'')+a.name+' ← '+a.line)));o.append(m);load()}catch(e){o.append(el('div',e.message,'msg err'))}};
+let previewCandidates=[];
+function renderPreview(cands){const P=$('#preview'),T=$('#prevtable');P.hidden=false;T.textContent='';previewCandidates=cands;
+ const note=el('div',null,'msg good');note.append(el('b','Preview only — nothing has been approved yet. '));note.append(el('small','Review each match, tick the ones to approve (high-confidence matches are ticked by default), then confirm below with a reason.'));T.append(note);
+ if(!cands.length){T.append(el('p','No matches found in this statement. Nothing to approve.','hint'));$('#confirmbox').hidden=true;return}
+ $('#confirmbox').hidden=false;
+ const tbl=document.createElement('table');tbl.style.cssText='width:100%;border-collapse:collapse;margin-top:1em;font-size:.9rem';
+ const hr=document.createElement('tr');
+ ['','Code','Name','Mobile','Category','Fee','Transaction ID','Amount','Name seen','Phone seen','Warnings','Confidence'].forEach(h=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='text-align:left;padding:6px 4px;border-bottom:2px solid #999';hr.append(th)});
+ const head=document.createElement('thead');head.append(hr);tbl.append(head);
+ const body=document.createElement('tbody');
+ cands.forEach(c=>{const tr=document.createElement('tr');
+  const tdChk=document.createElement('td');const cb=document.createElement('input');cb.type='checkbox';cb.dataset.id=c.id;cb.checked=c.confidence==='high';tdChk.append(cb);tr.append(tdChk);
+  [c.code,c.name,c.mobile,c.category,'Rs '+c.fee,c.txn,c.amount!=null?'Rs '+c.amount:'—',c.nameSeen?'Yes':'No',c.phoneSeen?'Yes':'No'].forEach(v=>{const td=document.createElement('td');td.textContent=v==null?'—':v;td.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';tr.append(td)});
+  const tdW=document.createElement('td');tdW.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';
+  if((c.warnings||[]).length){c.warnings.forEach(w=>{const s=el('span','⚠ '+w,'pill warn');s.style.margin='2px 2px 2px 0';tdW.append(s)})}else{tdW.textContent='—'}
+  tr.append(tdW);
+  const tdC=document.createElement('td');tdC.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';
+  tdC.append(el('span',String(c.confidence||'').toUpperCase(),'pill '+(c.confidence==='high'?'ok':c.confidence==='medium'?'warn':'bad')));tr.append(tdC);
+  body.append(tr)});
+ tbl.append(body);T.append(tbl)}
+$('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';$('#preview').hidden=true;$('#prevtable').textContent='';$('#confirmout').textContent='';$('#reason').value='';$('#confirmbox').hidden=false;
+ try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});renderPreview(d.candidates||[])}catch(e){o.append(el('div',e.message,'msg err'))}};
+$('#confirm').onclick=async()=>{const o=$('#confirmout');o.textContent='';
+ const reason=$('#reason').value.trim();
+ if(!reason){o.append(el('div','A reason is required before confirming any approval.','msg err'));return}
+ const ids=[...document.querySelectorAll('#prevtable input[type=checkbox]:checked')].map(c=>c.dataset.id);
+ if(!ids.length){o.append(el('div','Tick at least one match to approve.','msg err'));return}
+ try{const d=await api('/api/admin/confirm',{method:'POST',body:JSON.stringify({ids,reason})});
+  const m=el('div',null,'msg good');
+  (d.results||[]).forEach(r=>{const c=previewCandidates.find(x=>String(x.id)===String(r.id));const label=c?c.name+' ('+c.code+')':'ID '+r.id;
+   m.append(el('small',r.ok?'✓ Approved: '+label+' — pass code '+r.code:'✗ Failed: '+label+' — '+(r.error||'unknown error')))});
+  o.append(m);$('#preview').hidden=true;$('#prevtable').textContent='';$('#reason').value='';load()}catch(e){o.append(el('div',e.message,'msg err'))}};
 const SRC={
  easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.','Tip: you can also download the e-statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
  jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.','Tip: you can also download the statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},

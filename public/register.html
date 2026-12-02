@@ -13,11 +13,11 @@
 <label for="province">Province *</label><input id="province" required>
 <label for="city">City *</label><input id="city" required>
 <label for="institution">College / University / Institution *</label><input id="institution" required>
-<label for="father">Father's name *</label><input id="father" required>
-<label for="gender">Gender *</label><select id="gender" required><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
-<label for="cnic">CNIC number</label><input id="cnic" inputmode="numeric">
+<label for="gender">Gender (optional)</label><select id="gender"><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
+<div id="profields" hidden>
 <label for="designation">Designation</label><input id="designation">
 <label for="pnc">PNC / PNMC registration number</label><input id="pnc">
+</div>
 <label for="category">Participant category *</label><select id="category" required><option value="">Select</option><option>Student</option><option>Intern</option><option>Staff Nurse</option><option>Registered Nurse</option></select>
 <label for="method">Payment method</label><select id="method"><option>Easypaisa</option><option>JazzCash</option><option>Bank transfer</option><option>Other</option></select>
 <label for="txn_id">Transaction ID * (exactly as on your receipt)</label><input id="txn_id" required>
@@ -26,12 +26,14 @@
 <div id="out"></div>
 <script>
 const $=id=>document.getElementById(id);
+function togglePro(){const v=$('category').value,show=v==='Staff Nurse'||v==='Registered Nurse';$('profields').hidden=!show;if(!show){$('designation').value='';$('pnc').value=''}}
+$('category').addEventListener('change',togglePro);togglePro();
 $('f').addEventListener('submit',async e=>{e.preventDefault();$('go').disabled=true;const out=$('out');out.textContent='';
- const b={};['name','mobile','email','province','city','institution','father','gender','cnic','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
+ const b={};['name','mobile','email','province','city','institution','gender','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
  try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
   const m=document.createElement('div');
   if(!r.ok){m.className='msg err';m.textContent=d.error||'Something went wrong.'}
-  else{m.className='msg good';m.innerHTML='';const p=document.createElement('p');p.textContent='Registered. Your fee: Rs '+d.fee+' ('+d.period+'). Save this code:';const c=document.createElement('p');c.style.cssText='font-size:1.4rem;font-weight:700';c.textContent=d.code;const a=document.createElement('a');a.href='/pass.html';a.textContent='Check status and get your QR pass';m.append(p,c,a);$('f').reset()}
+  else{m.className='msg good';m.innerHTML='';const p=document.createElement('p');p.textContent='Registered. Your fee: Rs '+d.fee+' ('+d.period+'). Save this code:';const c=document.createElement('p');c.style.cssText='font-size:1.4rem;font-weight:700';c.textContent=d.code;const a=document.createElement('a');a.href='/pass.html';a.textContent='Check status and get your QR pass';m.append(p,c,a);$('f').reset();togglePro()}
   out.append(m);}catch{out.innerHTML='<div class="msg err">No connection. Try again.</div>'}
  $('go').disabled=false});
 </script></main></body></html>

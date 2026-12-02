@@ -1,9 +1,10 @@
-import { json, guard, limited } from '../../lib/util.js';
+import { json, guard, limited, readJson } from '../../lib/util.js';
 export async function onRequestPost({ request, env }) {
   const denied = await guard(request, env, true); if (denied) return denied;
   const ip = request.headers.get('cf-connecting-ip') || 'x';
   if (await limited(env, 'scan:' + ip, 300, 60)) return json({ error: 'Slow down.' }, 429);
-  let b; try { b = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+  const b = await readJson(request, 2 * 1024 * 1024);
+  if (b instanceof Response) return b;
   const t = String(b.token || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{24}$/.test(t)) return json({ result: 'invalid' });
   const now = new Date().toISOString();

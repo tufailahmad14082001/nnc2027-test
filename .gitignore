@@ -1,0 +1,14 @@
+# Secrets and local Cloudflare state — never commit these.
+.env*
+.dev.vars
+.wrangler/
+# Dependencies and local databases.
+node_modules/
+*.sqlite
+*.sqlite3
+# Generated exports and backups.
+exports/
+*.zip
+*.bak
+# OS junk.
+.DS_Store

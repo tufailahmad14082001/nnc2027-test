@@ -12,10 +12,17 @@
   </div>
 </header>
 
+<nav class="mainnav" aria-label="Demo pages">
+  <a href="index.html" aria-current="page">Register</a>
+  <a href="pass.html">Check status</a>
+  <a href="privacy.html">Privacy</a>
+  <a href="terms.html">Terms</a>
+</nav>
+
 <p class="lede">Nurses, nursing students, interns and professionals from across Pakistan come together in one place — to speak with one voice for the dignity, rights and future of the nursing profession.</p>
 
 <a class="cta" href="#register">Register Now</a>
-<p class="fee-line">Registration fee: Student Rs 300 &middot; Intern / Staff Rs 500</p>
+<p class="fee-line" id="fee-line">Registration fee: Student Rs 300 &middot; Intern / Staff Rs 500</p>
 
 <div class="steps-mini">
   <div><b>1 · Pay</b>Pay the fee to the official account</div>
@@ -30,26 +37,60 @@
 </div>
 
 <h2 class="page-title" id="register">Registration form</h2>
-<div class="card">
-<form id="f" autocomplete="on">
-<label for="name">Full name *</label><input id="name" required>
-<label for="mobile">Mobile number * (03XXXXXXXXX)</label><input id="mobile" inputmode="tel" required>
-<label for="email">Email *</label><input id="email" type="email" required>
-<label for="province">Province *</label><input id="province" required>
-<label for="city">City *</label><input id="city" required>
-<label for="institution">College / University / Institution *</label><input id="institution" required>
-<label for="father">Father's name *</label><input id="father" required>
-<label for="gender">Gender *</label><select id="gender" required><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
-<label for="cnic">CNIC number</label><input id="cnic" inputmode="numeric">
-<label for="designation">Designation</label><input id="designation">
-<label for="pnc">PNC / PNMC registration number</label><input id="pnc">
-<label for="category">Participant category *</label><select id="category" required><option value="">Select</option><option>Student</option><option>Intern</option><option>Staff Nurse</option><option>Registered Nurse</option></select>
-<label for="method">Payment method</label><select id="method"><option>Easypaisa</option><option>JazzCash</option><option>Bank transfer</option><option>Other</option></select>
-<label for="txn_id">Transaction ID * (exactly as on your receipt)</label><input id="txn_id" required>
-<label style="font-weight:400"><input id="consent" type="checkbox" required style="width:auto"> I confirm the details are correct and this transaction ID is from my own payment. *</label>
-<button type="submit" id="go">Submit registration</button></form>
-<div id="out"></div>
+<form id="f" autocomplete="on" novalidate>
+<fieldset class="fsec">
+<legend>Step 1 · Personal details</legend>
+<p class="hint">We only ask for the details needed to register you, check your payment and issue your QR pass. We do not ask for your CNIC or your father&rsquo;s name. Read the <a href="privacy.html">Privacy Policy</a>.</p>
+<label for="name">Full name *</label><input id="name" name="name" required autocomplete="name" maxlength="80" aria-describedby="err-name">
+<p class="ferr" id="err-name" hidden></p>
+<label for="mobile">Mobile number * (03XXXXXXXXX)</label><input id="mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="11" required aria-describedby="err-mobile">
+<p class="ferr" id="err-mobile" hidden></p>
+<label for="email">Email *</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="100" required aria-describedby="err-email">
+<p class="ferr" id="err-email" hidden></p>
+<label for="province">Province *</label><input id="province" name="province" required autocomplete="address-level1" maxlength="40" aria-describedby="err-province">
+<p class="ferr" id="err-province" hidden></p>
+<label for="city">City *</label><input id="city" name="city" required autocomplete="address-level2" maxlength="60" aria-describedby="err-city">
+<p class="ferr" id="err-city" hidden></p>
+<label for="institution">College / University / Institution *</label><input id="institution" name="institution" required autocomplete="organization" maxlength="120" aria-describedby="err-institution">
+<p class="ferr" id="err-institution" hidden></p>
+<label for="gender">Gender (optional)</label><select id="gender" name="gender"><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select>
+</fieldset>
+
+<fieldset class="fsec">
+<legend>Step 2 · Participant category</legend>
+<label for="category">Participant category *</label><select id="category" name="category" required aria-describedby="err-category"><option value="">Select</option><option>Student</option><option>Intern</option><option>Staff Nurse</option><option>Registered Nurse</option></select>
+<p class="ferr" id="err-category" hidden></p>
+<div id="profields" hidden>
+<p class="hint">For Staff Nurse and Registered Nurse only.</p>
+<label for="designation">Designation</label><input id="designation" name="designation" autocomplete="organization-title" maxlength="60">
+<label for="pnc">PNC / PNMC registration number</label><input id="pnc" name="pnc" autocomplete="off" maxlength="30" autocapitalize="characters">
 </div>
+</fieldset>
+
+<fieldset class="fsec">
+<legend>Step 3 · Payment</legend>
+<p class="hint">Pay the fee shown above to the official account, then enter the transaction ID exactly as it appears on your receipt. Submitting a transaction ID does not mean your payment is verified — finance checks the real account first.</p>
+<label for="method">Payment method</label><select id="method" name="method"><option>Easypaisa</option><option>JazzCash</option><option>Bank transfer</option><option>Other</option></select>
+<p class="ferr" id="err-method" hidden></p>
+<label for="txn_id">Transaction ID * (exactly as on your receipt)</label><input id="txn_id" name="txn_id" inputmode="text" autocomplete="off" maxlength="40" autocapitalize="characters" required aria-describedby="err-txn_id">
+<p class="ferr" id="err-txn_id" hidden></p>
+</fieldset>
+
+<fieldset class="fsec">
+<legend>Step 4 · Review and submit</legend>
+<div id="review" class="reviewbox" hidden>
+<h3>Check your details</h3>
+<p class="hint">Read through your entries. If anything is wrong, choose Edit to go back — nothing has been sent yet.</p>
+<dl class="review" id="reviewlist"></dl>
+<button type="button" id="editbtn" class="sec">Edit details</button>
+</div>
+<label style="font-weight:400"><input id="consent" name="consent" type="checkbox" required style="width:auto" aria-describedby="err-consent"> I confirm the details are correct and this transaction ID is from my own payment. *</label>
+<p class="ferr" id="err-consent" hidden></p>
+<p class="privnote">By submitting, you agree to the <a href="terms.html">Terms &amp; Refund Policy</a>. See the <a href="privacy.html">Privacy Policy</a> for what we collect and why.</p>
+<button type="submit" id="go">Review details</button>
+</fieldset>
+</form>
+<div id="out" aria-live="polite"></div>
 
 <div class="card flat" style="text-align:center">
   <b>Already registered?</b>
@@ -61,15 +102,69 @@
   <b>Need help?</b><br>
   Phone / WhatsApp: 03397803334 &middot; Email: ru9803334@gmail.com
 </div>
+
+<footer class="sitefoot">
+  <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms &amp; Refund Policy</a> &middot; <a href="pass.html">Check status</a><br>
+  National Nurses Convention 2027 &middot; Nursing Student Movement (NSM), Peshawar<br>
+  Phone / WhatsApp: 03397803334 &middot; Email: ru9803334@gmail.com
+</footer>
 <script>
 const API='https://nnc2027-test.pages.dev';
 const $=id=>document.getElementById(id);
-$('f').addEventListener('submit',async e=>{e.preventDefault();$('go').disabled=true;const out=$('out');out.textContent='';
- const b={};['name','mobile','email','province','city','institution','father','gender','cnic','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
+function togglePro(){const v=$('category').value,show=v==='Staff Nurse'||v==='Registered Nurse';$('profields').hidden=!show;if(!show){$('designation').value='';$('pnc').value=''}}
+$('category').addEventListener('change',togglePro);togglePro();
+fetch(API+'/api/config').then(r=>r.json()).then(d=>{if(!d||!d.ok||!d.fees)return;const s=d.fees.Student,i=d.fees.Intern;if(s==null||i==null)return;const label=d.period==='early'?'Early Bird':d.period==='regular'?'Regular':null;if(!label)return;$('fee-line').textContent=label+' — Student Rs '+s+' · Intern / Staff Rs '+i}).catch(()=>{});
+/* Field-specific errors: shown next to the field, never a single top message only. */
+let reviewed=false;
+function setErr(id,msg){const p=$('err-'+id),f=$(id);if(!p)return;if(msg){p.textContent=msg;p.hidden=false;if(f)f.setAttribute('aria-invalid','true')}else{p.textContent='';p.hidden=true;if(f)f.removeAttribute('aria-invalid')}}
+function clearErrs(){['name','mobile','email','province','city','institution','category','method','txn_id','consent'].forEach(id=>setErr(id,''))}
+function validate(){
+ clearErrs();let first=null;
+ const need=(id,msg)=>{const v=$(id).value.trim();if(!v){setErr(id,msg);if(!first)first=id;return false}return true};
+ need('name','Enter your full name.');
+ const mob=$('mobile').value.replace(/\D/g,'');
+ if(!/^03\d{9}$/.test(mob)){setErr('mobile','Enter your mobile as 03XXXXXXXXX (11 digits starting with 03).');if(!first)first='mobile'}
+ const em=$('email').value.trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){setErr('email','Enter a valid email address.');if(!first)first='email'}
+ need('province','Enter your province.');
+ need('city','Enter your city.');
+ need('institution','Enter your college, university or institution.');
+ need('category','Select a participant category.');
+ const txn=$('txn_id').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(txn.length<6||txn.length>30){setErr('txn_id','Transaction ID looks wrong. Copy it exactly from your receipt.');if(!first)first='txn_id'}
+ if(!$('consent').checked){setErr('consent','Please tick the confirmation box.');if(!first)first='consent'}
+ if(first){$(first).focus();return false}
+ return true}
+function mapServerError(msg){
+ const m=String(msg||'');
+ if(/mobile/i.test(m))setErr('mobile',m);
+ else if(/email/i.test(m))setErr('email',m);
+ else if(/categor/i.test(m))setErr('category',m);
+ else if(/payment method/i.test(m))setErr('method',m);
+ else if(/transaction/i.test(m))setErr('txn_id',m);
+ else if(/confirmation box/i.test(m))setErr('consent',m);
+ else if(/fill all required/i.test(m)){['name','province','city','institution'].forEach(id=>{if(!$(id).value.trim())setErr(id,'This field is required.')});if(!$('category').value)setErr('category','Select a participant category.')}
+ const firstBad=document.querySelector('[aria-invalid="true"]');if(firstBad)firstBad.focus()}
+/* Review summary: read-only values, Edit returns to the form. */
+function buildReview(){
+ const L=$('reviewlist');L.textContent='';
+ const rows=[['Full name','name'],['Mobile','mobile'],['Email','email'],['Province','province'],['City','city'],['College / Institution','institution'],['Gender','gender'],['Participant category','category']];
+ if(!$('profields').hidden)rows.push(['Designation','designation'],['PNC / PNMC number','pnc']);
+ rows.push(['Payment method','method'],['Transaction ID','txn_id']);
+ rows.forEach(r=>{const d=document.createElement('div');const dt=document.createElement('dt');dt.textContent=r[0];const dd=document.createElement('dd');const v=$(r[1]).value.trim();dd.textContent=v||'—';d.append(dt,dd);L.append(d)})}
+$('editbtn').addEventListener('click',()=>{$('review').hidden=true;reviewed=false;$('go').textContent='Review details';$('name').focus();$('f').scrollIntoView()});
+/* Editing after a review hides the summary so it can never go stale. */
+$('f').addEventListener('input',()=>{if(reviewed){$('review').hidden=true;reviewed=false;$('go').textContent='Review details'}});
+$('f').addEventListener('change',()=>{if(reviewed){$('review').hidden=true;reviewed=false;$('go').textContent='Review details'}});
+$('f').addEventListener('submit',async e=>{e.preventDefault();
+ if(!validate())return;
+ if(!reviewed){buildReview();$('review').hidden=false;reviewed=true;$('go').textContent='Confirm registration';$('review').scrollIntoView({block:'nearest'});$('editbtn').focus();return}
+ $('go').disabled=true;const out=$('out');out.textContent='';
+ const b={};['name','mobile','email','province','city','institution','gender','designation','pnc','category','method','txn_id'].forEach(k=>b[k]=$(k).value);b.consent=$('consent').checked;
  try{const r=await fetch(API+'/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json();
   const m=document.createElement('div');
-  if(!r.ok){m.className='msg err';m.textContent=d.error||'Something went wrong.'}
-  else{m.className='msg good';m.innerHTML='';const p=document.createElement('p');p.textContent='Registered. Your fee: Rs '+d.fee+' ('+d.period+'). Save this code:';const c=document.createElement('p');c.style.cssText='font-size:1.4rem;font-weight:700';c.textContent=d.code;const a=document.createElement('a');a.href='pass.html';a.textContent='Check status and get your QR pass';m.append(p,c,a);$('f').reset()}
+  if(!r.ok){m.className='msg err';m.textContent=d.error||'Something went wrong.';mapServerError(d.error)}
+  else{m.className='msg good';m.innerHTML='';const p=document.createElement('p');p.textContent='Registered. Your fee: Rs '+d.fee+' ('+d.period+'). Save this code:';const c=document.createElement('p');c.style.cssText='font-size:1.4rem;font-weight:700';c.textContent=d.code;const a=document.createElement('a');a.href='pass.html';a.textContent='Check status and get your QR pass';m.append(p,c,a);$('f').reset();togglePro();$('review').hidden=true;reviewed=false;$('go').textContent='Review details'}
   out.append(m);}catch{out.innerHTML='<div class="msg err">No connection. Try again.</div>'}
  $('go').disabled=false});
 </script></main></body></html>

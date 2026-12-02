@@ -1,14 +1,23 @@
-import { json, guard, rand, clean } from '../../../lib/util.js';
+import { json, guard, rand, clean, readJson } from '../../../lib/util.js';
 // Approving a registration also sends the student a confirmation email, when email is configured
 // (Cloudflare secrets RESEND_API_KEY and EMAIL_FROM). Without those secrets the approval still
 // works and the email is skipped. The email never blocks or fails an approval.
+// Audit (P1-7, Phase 2): every manual approve/reject needs a non-empty reason and writes one
+// row into the decisions table (actor "admin"). Rejecting an already-approved pass is allowed
+// only while it has not been used at the gate (used_at IS NULL); that rejection is logged too.
 export async function onRequestPost({ request, env }) {
   const denied = await guard(request, env); if (denied) return denied;
-  const b = await request.json().catch(() => ({}));
+  const b = await readJson(request, 2 * 1024 * 1024);
+  if (b instanceof Response) return b;
   if (typeof b.id !== 'string' || !b.id) return json({ error: 'Bad id.' }, 400);
+  const reason = clean(b.reason || '', 200);
+  if (!reason) return json({ error: 'A reason is required for manual approve/reject.' }, 400);
   const now = new Date().toISOString();
+  const log = (id, oldStatus, newStatus) => env.DB.prepare(
+    'INSERT INTO decisions(id,reg_id,actor,action,old_status,new_status,reason,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(rand(16), id, 'admin', newStatus === 'approved' ? 'approve' : 'reject', oldStatus, newStatus, reason, now).run();
   if (b.action === 'approve') {
-    const row = await env.DB.prepare('SELECT email,name,code,fee,period FROM registrations WHERE id=?').bind(b.id).first();
+    const row = await env.DB.prepare('SELECT email,name,code,fee,period,status FROM registrations WHERE id=?').bind(b.id).first();
     if (!row) return json({ error: 'Registration not found.' }, 404);
     let u;
     try {
@@ -17,6 +26,7 @@ export async function onRequestPost({ request, env }) {
       if (/UNIQUE/i.test(String(e.message))) return json({ error: 'Cannot approve: another active registration already uses this mobile number or transaction ID.' }, 409);
       throw e;
     }
+    if (u.meta.changes) await log(b.id, row.status, 'approved');
     let email = 'skipped';
     if (u.meta.changes && row && row.email && env.RESEND_API_KEY && env.EMAIL_FROM) {
       try {
@@ -30,8 +40,11 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ ok: true, email });
   } else if (b.action === 'reject') {
-    const u = await env.DB.prepare("UPDATE registrations SET status='rejected',decided_at=?,note=? WHERE id=? AND used_at IS NULL").bind(now, clean(b.note || 'Payment could not be verified.', 200), b.id).run();
+    const row = await env.DB.prepare('SELECT status FROM registrations WHERE id=?').bind(b.id).first();
+    if (!row) return json({ error: 'Registration not found.' }, 404);
+    const u = await env.DB.prepare("UPDATE registrations SET status='rejected',decided_at=?,note=? WHERE id=? AND used_at IS NULL").bind(now, clean(b.note || reason, 200), b.id).run();
     if (!u.meta.changes) return json({ error: 'Not found, or the pass was already used at the gate.' }, 409);
+    await log(b.id, row.status, 'rejected');
   } else return json({ error: 'Bad action.' }, 400);
   return json({ ok: true });
 }

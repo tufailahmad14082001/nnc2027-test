@@ -1,7 +1,8 @@
-import { json, normMobile, limited } from '../../lib/util.js';
+import { json, normMobile, limited, readJson } from '../../lib/util.js';
 export async function onRequestPost({ request, env }) {
   const ip = request.headers.get('cf-connecting-ip') || 'x';
-  let b; try { b = await request.json(); } catch { return json({ error: 'Bad request.' }, 400); }
+  const b = await readJson(request, 2 * 1024 * 1024);
+  if (b instanceof Response) return b;
   const code = String(b.code || '').trim().toUpperCase().slice(0, 30);
   if (await limited(env, 'st:' + ip, 15, 600) || await limited(env, 'stc:' + code, 8, 600))
     return json({ error: 'Too many attempts. Wait 10 minutes.' }, 429);
