@@ -12,5 +12,5 @@ export async function onRequestPost({ request, env }) {
   const r = await env.DB.prepare('SELECT name,category,institution,used_at,status FROM registrations WHERE qr_token=?').bind(t).first();
   if (!r || r.status !== 'approved') return json({ result: 'invalid' });
   if (up.meta.changes === 1) return json({ result: 'ok', name: r.name, category: r.category, institution: r.institution });
-  return json({ result: 'used', name: r.name, at: r.used_at });
+  return json({ result: 'used', name: r.name, category: r.category, institution: r.institution, at: r.used_at });
 }

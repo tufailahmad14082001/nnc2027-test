@@ -146,7 +146,8 @@ ok(dM.actor === 'admin' && dM.action === 'approve' && dM.old_status === 'pending
 // scan
 const tok = row(a.code).qr_token; const G = { 'x-admin-key': env.GATE_KEY };
 const S = async (t, h = G) => (await scan.onRequestPost({ request: rq({ token: t }, h), env })).json();
-ok((await S(tok)).result === 'ok', 'scan first ok'); ok((await S(tok)).result === 'used', 'scan second used');
+let sc1 = await S(tok); ok(sc1.result === 'ok' && sc1.category === 'Student' && sc1.institution === 'KMU', 'scan first ok + category/institution');
+let sc2 = await S(tok); ok(sc2.result === 'used' && sc2.category === 'Student' && sc2.institution === 'KMU' && sc2.at, 'scan second used + category/institution + first-entry time');
 // rejected-after-approval unused token => invalid
 [s, a] = await R({ txn_id: 'MANUAL000002', mobile: '03033000002' }); const M2 = row(a.code);
 await dec.onRequestPost({ request: rq({ action: 'approve', id: M2.id, reason: 'manual review' }, A), env });

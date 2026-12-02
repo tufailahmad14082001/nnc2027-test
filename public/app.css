@@ -83,3 +83,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .receipt .rrow b{font-weight:600;overflow-wrap:anywhere;text-align:right}
 .example{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4em 0}
 #maintabs{margin:12px 0}
+
+/* ---- Header with logo (matches the demo admin panel) ---- */
+.top{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:6px 0 16px}
+.top .logo{width:64px;height:64px;flex:none;border-radius:50%;background:#fff;object-fit:cover;padding:3px}
+.top .org{margin:0;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--pri)}
+.top h1{font-size:1.2rem;margin:.1em 0}
+.top .theme{margin:0;font-size:.9rem;color:var(--mut);font-style:italic}
+.page-title{margin:16px 2px 4px}
+.card.flat{padding:14px 16px}

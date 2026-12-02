@@ -1,18 +1,54 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><title>Gate scanner</title><link rel="stylesheet" href="/app.css">
+<meta name="robots" content="noindex"><title>Gate scanner · National Nurses Convention 2027</title><link rel="stylesheet" href="/app.css">
 <script src="/vendor/html5-qrcode.min.js"></script></head><body><main>
-<h1>Gate scanner</h1>
-<div id="login"><label for="key">Gate key</label><input id="key" type="password"><button id="in">Start scanning</button></div>
-<div id="app" hidden><div id="reader"></div><div id="res" aria-live="polite"></div>
-<label for="man">Or type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div>
+<header class="top">
+  <img src="https://nnc2027.pages.dev/images/nsm-logo.png" alt="Nursing Student Movement logo" class="logo">
+  <div>
+    <p class="org">Nursing Student Movement (NSM), Peshawar</p>
+    <h1>National Nurses Convention 2027</h1>
+    <p class="theme">One Profession – One Voice – One Struggle</p>
+  </div>
+</header>
+
+<h2 class="page-title">Gate scanner</h2>
+<div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><button id="in">Start scanning</button></div>
+<div id="app" hidden>
+  <div class="card"><div id="reader"></div><p class="hint" style="text-align:center">Point the camera at the student's QR pass</p></div>
+  <div id="res" aria-live="polite"></div>
+  <div class="card flat"><label for="man">Or type the pass code</label><input id="man" autocapitalize="characters"><button id="chk" class="sec">Check code</button></div>
+</div>
 <script>
 const $=s=>document.querySelector(s);let key='',busy=false;
-async function check(token){if(busy)return;busy=true;const r=$('#res');
- try{const x=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({token})});const d=await x.json();
-  r.className='big '+(d.result==='ok'?'ok':'bad');
-  r.textContent=d.result==='ok'?'ALLOW: '+d.name:d.result==='used'?'ALREADY USED: '+d.name:d.error?d.error:'INVALID PASS'}
- catch{r.className='big bad';r.textContent='No connection'}
+function initials(n){return n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}
+function field(label,value,wide){const f=document.createElement('div');f.className='field'+(wide?' wide':'');const s=document.createElement('span');s.textContent=label;const b=document.createElement('b');b.textContent=value;f.append(s,b);return f}
+function showResult(d){
+  const r=$('#res');r.textContent='';
+  const ok=d.result==='ok',used=d.result==='used';
+  const banner=document.createElement('div');banner.className='big '+(ok?'ok':'bad');
+  banner.textContent=ok?'ALLOW':used?'ALREADY USED':(d.error||'INVALID PASS');r.append(banner);
+  if(!d.name)return;
+  const card=document.createElement('div');card.className='card';
+  const prof=document.createElement('div');prof.className='profile';
+  const av=document.createElement('div');av.className='avatar';av.textContent=initials(d.name);prof.append(av);
+  const who=document.createElement('div');who.className='who';
+  const nm=document.createElement('b');nm.textContent=d.name;who.append(nm);
+  const sub=document.createElement('small');sub.textContent=[d.category,d.institution].filter(Boolean).join(' · ');who.append(sub);
+  prof.append(who);
+  const pill=document.createElement('span');pill.className='pill '+(ok?'ok':used?'warn':'bad');pill.textContent=ok?'ALLOW':used?'ALREADY USED':'INVALID';prof.append(pill);
+  card.append(prof);
+  const fields=document.createElement('div');fields.className='fields';
+  fields.append(field('Result',ok?'Allowed entry':used?'Already entered':'Invalid pass'));
+  if(d.category)fields.append(field('Category',d.category));
+  if(d.institution)fields.append(field('Institution',d.institution,true));
+  if(used&&d.at)fields.append(field('First entry',new Date(d.at).toLocaleString(),true));
+  if(ok)fields.append(field('Entry time',new Date().toLocaleString(),true));
+  card.append(fields);
+  const nx=document.createElement('button');nx.className='sec';nx.textContent='Next person';nx.onclick=()=>{r.textContent=''};card.append(nx);
+  r.append(card)}
+async function check(token){if(busy)return;busy=true;
+ try{const x=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({token})});const d=await x.json();showResult(d)}
+ catch{const r=$('#res');r.textContent='';const b=document.createElement('div');b.className='big bad';b.textContent='No connection';r.append(b)}
  setTimeout(()=>busy=false,2500)}
 $('#in').onclick=()=>{key=$('#key').value;$('#login').hidden=true;$('#app').hidden=false;
  const s=new Html5Qrcode('reader');s.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or type the code below.'})};
