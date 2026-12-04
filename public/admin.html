@@ -126,6 +126,28 @@
     .total-card .tc-total{font-size:26px;}
   }
 
+  /* ---------- Entered (gate entries) ---------- */
+  .entered-card{padding:14px 14px 6px;margin-bottom:14px;}
+  .entered-head{display:flex;align-items:flex-start;gap:11px;}
+  .entered-check{width:40px;height:40px;border-radius:50%;flex:0 0 auto;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;}
+  .entered-check svg{width:21px;height:21px;}
+  .entered-titles{flex:1;min-width:0;}
+  .entered-title{font-size:17px;font-weight:800;color:var(--navy);line-height:1.25;}
+  @media (prefers-color-scheme: dark){.entered-title{color:#DCE9F4;}}
+  .entered-sub{font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:1px;}
+  .entered-count{flex:0 0 auto;text-align:right;}
+  .entered-count .ec-num{font-size:30px;font-weight:800;color:var(--teal);line-height:1;}
+  @media (prefers-color-scheme: dark){.entered-count .ec-num{color:#7FD1C8;}}
+  .entered-count .ec-label{font-size:12px;color:var(--muted);margin-top:2px;}
+  .entered-list{margin-top:6px;}
+  .entered-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid var(--border);}
+  .entered-row .row-code{font-size:11.5px;color:var(--faint);}
+  .entered-side{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px;}
+  .entered-time{font-size:14px;font-weight:800;color:var(--navy);white-space:nowrap;}
+  @media (prefers-color-scheme: dark){.entered-time{color:#DCE9F4;}}
+  .entered-date{font-size:11.5px;color:var(--faint);white-space:nowrap;}
+  .entered-empty{padding:12px 2px 10px;font-size:13.5px;color:var(--muted);}
+
   /* ---------- Search & filters ---------- */
   .search-wrap{position:relative;margin-bottom:10px;}
   .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none;}
@@ -751,7 +773,7 @@ function logout(){
   clearSession();
   state.loggedIn=false; state.stmtMatches=null; state.detailRow=null;
   closeModal(); closeDetail(true);
-  statsData=null; resetCaches();
+  statsData=null; enteredData=null; resetCaches();
   renderLogin();
 }
 /* After a successful login (or a stored session): show the app shell,
@@ -764,6 +786,7 @@ async function enterApp(){
   renderApp(true);
   try{
     await loadFilter();
+    await loadEntered();
     try{ await loadStats(); }catch(e){ /* stats failure is non-fatal; counters show "—" for today */ }
     renderStudents(false);
   }catch(e){
@@ -822,6 +845,9 @@ function goSection(key){
   }
   renderSection(false);
   window.scrollTo(0,0);
+  if(key==="students"){
+    loadEntered().then(function(){ if(state.section==="students" && state.loggedIn) renderStudents(false); });
+  }
 }
 function renderSection(withLoading){
   if(state.section==="students") renderStudents(withLoading);
@@ -883,6 +909,72 @@ function countersHtml(){
   '</div>';
 }
 
+/* ---------------- Entered (gate entries) ---------------- */
+/* Data from GET /api/admin/entered: null = not loaded yet, "error" = load failed. */
+var enteredData=null;
+async function loadEntered(){
+  try{
+    var d=await api('/api/admin/entered');
+    enteredData={count:d.count||0,rows:d.rows||[]};
+  }catch(e){
+    enteredData="error";
+  }
+  return enteredData;
+}
+function fmtTimeOnly(iso){ /* ISO timestamp -> "8:47 PM" (device time) */
+  var d=new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  var h=d.getHours(), ampm=h>=12?"PM":"AM"; h=h%12; if(h===0)h=12;
+  var m=d.getMinutes(); if(m<10)m="0"+m;
+  return h+":"+m+" "+ampm;
+}
+function fmtDateOnly(iso){ /* ISO timestamp -> "4 Dec 2026" (device time) */
+  var d=new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  return d.getDate()+" "+MONTHS[d.getMonth()]+" "+d.getFullYear();
+}
+function enteredHtml(){
+  var head='<div class="entered-head"><span class="entered-check">'+icon("check")+'</span>'+
+    '<span class="entered-titles"><span class="entered-title">Entered</span>'+
+    '<span class="entered-sub" style="display:block;">Passes scanned at the gate — newest first</span></span>';
+  if(enteredData===null){
+    return '<div class="card entered-card">'+head+
+      '<span class="entered-count"><span class="ec-num num">—</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
+      '<div class="entered-empty">Loading entered list…</div></div>';
+  }
+  if(enteredData==="error"){
+    return '<div class="card entered-card">'+head+
+      '<span class="entered-count"><span class="ec-num num">—</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
+      '<div class="entered-empty">Could not load the entered list. Open the Students tab again to retry.</div></div>';
+  }
+  var rows=enteredData.rows||[];
+  var count=enteredData.count||0;
+  var body;
+  if(!rows.length){
+    body='<div class="entered-empty">No one has entered yet. When a pass is scanned at the gate, the person appears here.</div>';
+  } else {
+    body='<div class="entered-list">'+rows.map(function(r,idx){
+      return '<div class="entered-row">'+
+        '<span class="initials'+(idx%2?" teal":"")+'">'+esc(initials(r.name))+'</span>'+
+        '<span class="row-main">'+
+          '<span class="row-name">'+esc(r.name)+'</span>'+
+          '<span class="row-meta" style="display:block;">'+esc(r.category||"")+' · '+esc(r.institution||"")+'</span>'+
+          '<span class="row-code mono" style="display:block;">'+esc(r.code||"")+'</span>'+
+        '</span>'+
+        '<span class="entered-side"><span class="pill approved">Entered</span>'+
+        '<span class="entered-time num">'+esc(fmtTimeOnly(r.used_at))+'</span>'+
+        '<span class="entered-date">'+esc(fmtDateOnly(r.used_at))+'</span></span>'+
+      '</div>';
+    }).join("")+'</div>';
+    if(count>rows.length){
+      body+='<div class="entered-empty">Showing the latest '+rows.length+' of '+count+' entered.</div>';
+    }
+  }
+  return '<div class="card entered-card">'+head+
+    '<span class="entered-count"><span class="ec-num num">'+count+'</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
+    body+'</div>';
+}
+
 /* ---------------- Students ---------------- */
 function chipCounts(){
   return {all:totalCount(),pending:counts.pending.n,approved:counts.approved.n,rejected:counts.rejected.n};
@@ -903,6 +995,7 @@ function renderStudents(withLoading){
     '<h2 class="section-title">Students</h2>'+
     '<div class="gold-rule"></div>'+
     countersHtml()+
+    enteredHtml()+
     '<div class="search-wrap">'+icon("search")+
       '<input class="search-input" id="searchInput" type="search" inputmode="search" placeholder="Search name, code or mobile" value="'+esc(state.search)+'" aria-label="Search students" />'+
       (state.search?'<button class="search-clear" id="searchClear" type="button" aria-label="Clear search">'+icon("x")+'</button>':"")+
