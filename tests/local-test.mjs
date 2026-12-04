@@ -16,7 +16,7 @@ const env = { DB, ADMIN_KEY: 'adminsecretadminsecret', GATE_KEY: 'gatesecretgate
 const I = p => import(pathToFileURL(root + p).href);
 const reg = await I('functions/api/register.js'), imp = await I('functions/api/admin/import.js'), dec = await I('functions/api/admin/decide.js'), con = await I('functions/api/admin/confirm.js'),
   scan = await I('functions/api/scan.js'), exp = await I('functions/api/admin/export.js'), lst = await I('functions/api/admin/list.js'), sta = await I('functions/api/status.js'),
-  pc = await I('functions/api/pass-code.js'), util = await I('lib/util.js'),
+  util = await I('lib/util.js'),
   cfg = await I('functions/api/config.js'), mw = await I('functions/api/_middleware.js'),
   lgn = await I('functions/api/admin/login.js'), sts = await I('functions/api/admin/stats.js');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL:', m)); };
@@ -160,16 +160,14 @@ ok(row(a.code).decided_by === 'Admin', 'decided_by recorded on approve');
 // scan
 const tok = row(a.code).qr_token; const G = { 'x-admin-key': env.GATE_KEY };
 const S = async (t, h = G) => (await scan.onRequestPost({ request: rq({ token: t }, h), env })).json();
-const entryM = await util.entryCode(tok, util.entryWindow());
-let sc1 = await S(a.code + ':' + entryM); ok(sc1.result === 'ok' && sc1.category === 'Student' && sc1.institution === 'KMU', 'scan first ok + category/institution');
-let sc2 = await S(a.code + ':' + entryM); ok(sc2.result === 'used' && sc2.category === 'Student' && sc2.institution === 'KMU' && sc2.at, 'scan second used + category/institution + first-entry time');
+let sc1 = await S(tok); ok(sc1.result === 'ok' && sc1.category === 'Student' && sc1.institution === 'KMU' && sc1.code === a.code && sc1.txn, 'scan raw token first ok + category/institution + code/txn');
+let sc2 = await S(tok); ok(sc2.result === 'used' && sc2.category === 'Student' && sc2.institution === 'KMU' && sc2.at, 'scan second used + category/institution + first-entry time');
 // rejected-after-approval unused token => invalid
 [s, a] = await R({ txn_id: 'MANUAL000002', mobile: '03033000002' }); const M2 = row(a.code);
 await dec.onRequestPost({ request: rq({ action: 'approve', id: M2.id, reason: 'manual review' }, A), env });
 const tok2 = row(a.code).qr_token;
 await dec.onRequestPost({ request: rq({ action: 'reject', id: M2.id, note: 'x', reason: 'payment not verified' }, A), env });
-const entryM2 = await util.entryCode(tok2, util.entryWindow());
-ok((await S(a.code + ':' + entryM2)).result === 'invalid', 'rejected pass invalid at gate');
+ok((await S(tok2)).result === 'invalid', 'rejected pass invalid at gate');
 ok(decCount(M2.id) === 2, 'approve + reject both logged for M2');
 const dM2 = db.prepare("SELECT * FROM decisions WHERE reg_id=? AND action='reject'").get(M2.id);
 ok(dM2 && dM2.actor === 'Admin' && dM2.old_status === 'approved' && dM2.new_status === 'rejected' && dM2.reason === 'payment not verified', 'reject of approved pass logged: ' + JSON.stringify(dM2));
@@ -272,9 +270,7 @@ ok(s === 409, 'approved TID still claimed: ' + s);
 const SR = row(a.code);
 await dec.onRequestPost({ request: rq({ action: 'approve', id: SR.id, reason: 'race test' }, A), env });
 const stok = row(a.code).qr_token;
-const sEntry = await util.entryCode(stok, util.entryWindow());
-const sCombined = a.code + ':' + sEntry;
-const scans = await Promise.all([S(sCombined), S(sCombined)]);
+const scans = await Promise.all([S(stok), S(stok)]);
 const scanResults = scans.map(x => x.result).sort();
 ok(scanResults[0] === 'ok' && scanResults[1] === 'used', 'simultaneous scans: exactly one ok: ' + JSON.stringify(scanResults));
 // scale: seed 800 more pending registrations, then walk every pending row via cursor
@@ -392,69 +388,44 @@ const normLogo = s => s.split('https://nnc2027.pages.dev/images/nsm-logo.png').j
 for (const p of ['admin.html', 'scan.html', 'pass.html', 'index.html', 'app.css']) {
   ok(normLogo(read('public/demo/' + p)) === fs.readFileSync(root + '../nnc2027-demo/' + p, 'utf8'), 'demo source in sync: ' + p);
 }
-// ---- Rotating QR: entryCode helper, pass-code endpoint, scan with CODE:ENTRY ----
-// entryCode helper: 8 uppercase hex chars, deterministic per window, changes across windows
-const ecTok = 'TESTTOKEN1234567890ABCD';
-const ecW = util.entryWindow();
-const ec1 = await util.entryCode(ecTok, ecW);
-const ec1b = await util.entryCode(ecTok, ecW);
-const ec2 = await util.entryCode(ecTok, ecW + 1);
-ok(/^[0-9A-F]{8}$/.test(ec1), 'entryCode is 8 uppercase hex chars: ' + ec1);
-ok(ec1 === ec1b, 'entryCode deterministic within a window');
-ok(ec1 !== ec2, 'entryCode changes across windows');
-ok(util.entryWindow(0) === 0 && util.entryWindow(60000) === 1 && util.entryWindow(119999) === 1 && util.entryWindow(120000) === 2, 'entryWindow is minutes since epoch');
+// ---- Gate scan: raw 24-char token (rotating QR removed 2026-12-04) ----
 // helper: register + approve, returns {code, mobile, token}
 const approveNew = async (txn, mobile) => {
   const [ss, aa] = await R({ txn_id: txn, mobile });
   ok(ss === 200, 'approveNew register ok: ' + ss);
   const rw = row(aa.code);
-  const dd = await dec.onRequestPost({ request: rq({ action: 'approve', id: rw.id, reason: 'rotating QR test' }, A), env });
+  const dd = await dec.onRequestPost({ request: rq({ action: 'approve', id: rw.id, reason: 'raw token scan test' }, A), env });
   ok(dd.status === 200, 'approveNew approve ok: ' + dd.status);
   return { code: aa.code, mobile, token: row(aa.code).qr_token };
 };
-const PC = async (code, mobile, ip) => { const r = await pc.onRequestPost({ request: rq({ code, mobile }, { ip: ip || '2.2.2.2' }), env }); return [r.status, await r.json()]; };
-// pass-code: valid approved registration returns an 8-char entry + expiresIn 1..60
-const P1 = await approveNew('PASSCODE0001', '03066000001');
-let [ps, pd] = await PC(P1.code, P1.mobile, '2.2.2.11');
-ok(ps === 200 && /^[0-9A-F]{8}$/.test(pd.entry) && Number.isInteger(pd.expiresIn) && pd.expiresIn >= 1 && pd.expiresIn <= 60, 'pass-code returns 8-char entry + expiresIn 1..60: ' + JSON.stringify(pd));
-// (accept the current or the previous window's entry: the minute may roll over between the two calls)
-ok(pd.entry === await util.entryCode(P1.token, util.entryWindow()) || pd.entry === await util.entryCode(P1.token, util.entryWindow() - 1), 'pass-code entry matches entryCode(qr_token, window)');
-// pass-code: wrong mobile / pending / unknown code -> 404
-[ps] = await PC(P1.code, '03066000099', '2.2.2.12'); ok(ps === 404, 'pass-code wrong mobile 404: ' + ps);
-const [pendS, pendA] = await R({ txn_id: 'PASSCODE0002', mobile: '03066000002' }, '2.2.2.13');
-ok(pendS === 200, 'pending pass-code fixture registered');
-[ps] = await PC(pendA.code, '03066000002', '2.2.2.14'); ok(ps === 404, 'pass-code pending 404: ' + ps);
-[ps] = await PC('NNC27-AAAAAAAAAA', '03066000001', '2.2.2.15'); ok(ps === 404, 'pass-code unknown code 404: ' + ps);
-// pass-code oversize body -> 413
-const pcBig = await pc.onRequestPost({ request: new Request('http://x/', { method: 'POST', body: huge }), env }); ok(pcBig.status === 413, 'pass-code oversize 413: ' + pcBig.status);
-// pass-code rate limit: 31 calls, same code, distinct IPs -> last is 429 (per-code 30/600s)
-let pcLast = 0; for (let i = 0; i < 31; i++) { const [s31] = await PC(P1.code, P1.mobile, '3.3.3.' + (i + 1)); pcLast = s31; }
-ok(pcLast === 429, 'pass-code per-code rate limit trips at 31: ' + pcLast);
-// scan with rotating QR
-const S1 = await approveNew('SCANROT00001', '03066000011');
-const curEntry = await util.entryCode(S1.token, util.entryWindow());
-let scR = await S(S1.code + ':' + curEntry);
-ok(scR.result === 'ok' && scR.category === 'Student' && scR.institution === 'KMU', 'scan current-window entry ok: ' + JSON.stringify(scR));
-scR = await S(S1.code + ':' + curEntry);
-ok(scR.result === 'used' && scR.at, 'scan second time with same entry used: ' + JSON.stringify(scR));
-const S2 = await approveNew('SCANROT00002', '03066000012');
-const prevEntry = await util.entryCode(S2.token, util.entryWindow() - 1);
-scR = await S(S2.code + ':' + prevEntry);
-ok(scR.result === 'ok', 'scan previous-window entry ok: ' + JSON.stringify(scR));
-const S3 = await approveNew('SCANROT00003', '03066000013');
-const oldEntry = await util.entryCode(S3.token, util.entryWindow() - 2);
-scR = await S(S3.code + ':' + oldEntry);
-ok(scR.result === 'invalid', 'scan window-2 entry invalid: ' + JSON.stringify(scR));
+// scan raw token: first scan ok (with code + txn), second scan used
+const S1 = await approveNew('SCANRAW00001', '03066000011');
+let scR = await S(S1.token);
+ok(scR.result === 'ok' && scR.category === 'Student' && scR.institution === 'KMU' && scR.code === S1.code && scR.txn, 'scan raw token ok: ' + JSON.stringify(scR));
+scR = await S(S1.token);
+ok(scR.result === 'used' && scR.at && scR.reason === 'Already scanned', 'scan raw token second time used: ' + JSON.stringify(scR));
+// scan unknown 24-char token -> invalid / Code not found
+scR = await S('AAAAAAAAAAAAAAAAAAAAAAAA');
+ok(scR.result === 'invalid' && scR.reason === 'Code not found', 'scan unknown raw token invalid: ' + JSON.stringify(scR));
+// scan a rejected pass token -> invalid / Registration not approved
+const S2 = await approveNew('SCANRAW00002', '03066000012');
+await dec.onRequestPost({ request: rq({ action: 'reject', id: row(S2.code).id, reason: 'test' }, A), env });
+scR = await S(S2.token);
+ok(scR.result === 'invalid' && scR.reason === 'Registration not approved', 'scan rejected pass token invalid: ' + JSON.stringify(scR));
+// old CODE:ENTRY format is no longer accepted
+scR = await S(S1.code + ':FFFFFFFF');
+ok(scR.result === 'invalid', 'scan old CODE:ENTRY format invalid');
+scR = await S('NNC27-AAAAAAAAAA');
+ok(scR.result === 'invalid', 'scan bare registration code invalid');
+// invalid attempts did not consume the pass: a fresh approved token still scans ok
+const S3 = await approveNew('SCANRAW00003', '03066000013');
+scR = await S('ZZZZZZZZZZZZZZZZZZZZZZZZ');
+ok(scR.result === 'invalid', 'scan malformed 24-char token invalid');
 scR = await S(S3.token);
-ok(scR.result === 'invalid', 'scan raw 24-char token invalid: ' + JSON.stringify(scR));
-scR = await S('NNC27-AAAAAAAAAA:FFFFFFFF');
-ok(scR.result === 'invalid', 'scan unknown code invalid');
-scR = await S(S3.code + ':ZZZZZZZZ');
-ok(scR.result === 'invalid', 'scan malformed entry invalid');
-// invalid attempts did not consume the pass: the current-window entry still works
-const curEntry3 = await util.entryCode(S3.token, util.entryWindow());
-scR = await S(S3.code + ':' + curEntry3);
-ok(scR.result === 'ok', 'scan current-window entry ok after invalid attempts: ' + JSON.stringify(scR));
+ok(scR.result === 'ok', 'scan raw token ok after invalid attempts: ' + JSON.stringify(scR));
+// bare transaction ID still gives its own specific reason (not a pass)
+scR = await S('99999999999');
+ok(scR.result === 'invalid' && scR.reason === 'No transaction ID found', 'scan bare unknown TID reason: ' + JSON.stringify(scR));
 // ---- Frontend marker assertions (Fixes 1-6, merged from tests/_snippets-frontend.mjs) ----
 const rootPass = read('public/pass.html'), demoPass = read('public/demo/pass.html'), srcPass = read('../nnc2027-demo/pass.html');
 const rootReg = read('public/register.html'), demoReg = read('public/demo/index.html'), srcReg = read('../nnc2027-demo/index.html');
@@ -478,7 +449,7 @@ csss.forEach((c, i) => {
   ok(c.includes('#qr') && c.includes('.pass-qrwrap'), 'print hides #qr / .pass-qrwrap [' + i + ']');
   ok(c.includes('.print-note'), 'print-note CSS present [' + i + ']');
 });
-every(passes, 'Entry needs the live QR on your phone — a printed QR expires in 1 minute.', 'print-note text in pass page');
+every(passes, 'Entry needs the live QR on your phone — show this pass on your phone at the gate.', 'print-note text in pass page');
 every(passes, "className='print-note'", 'print-note element created in pass JS');
 
 // Fix 2 — CNIC required
@@ -514,18 +485,23 @@ every(scanPages, 'Example: NNC27-TEST-GATE-XXXXXXXXXXXXXXXX', 'gate key example 
 every(admins, 'Example: NNC27-TEST-ADMIN-XXXXXXXXXXXXXXXX', 'admin key example hint in admin page');
 csss.forEach((c, i) => ok(c.includes('.key-hint'), 'key-hint CSS present [' + i + ']'));
 
-// Fix 6 — rotating QR
-every(passes, '/api/pass-code', 'pass-code fetch in pass page');
-every(passes, 'setInterval(fetchCode,60000)', '60s pass-code refresh interval in pass page');
-every(passes, "id='countdown'", 'countdown element in pass page');
-every(passes, 'Next code in ', 'countdown text in pass page');
-every(passes, "Gate code: '+dd.entry", 'gate code shows rotating entry, not raw token');
-every(passes, 'changes every minute', 'gate code changes-every-minute text in pass page');
-every(passes, 'Could not refresh the code — check your connection.', 'refresh-failure hint in pass page');
+// Fix 6 — rotating QR REMOVED (2026-12-04): pass shows the fixed raw token, no expiry
+every(passes, 'text:d.token', 'pass QR generated from raw token');
+every(passes, "'Pass code: '+d.token", 'pass code shows raw token');
+every(passes, 'Entry needs the live QR on your phone — show this pass on your phone at the gate.', 'print-note text (no expiry claim) in pass page');
+every(passes, "className='print-note'", 'print-note element created in pass JS');
 every(passes, 'This pass has already been used at the gate.', 'used-pass note in pass page');
-none(passes, "Gate code: '+d.token", 'raw token no longer displayed as gate code');
-none(passes, 'd.token', 'raw token no longer used anywhere in pass page');
+none(passes, '/api/pass-code', 'pass-code fetch gone from pass page');
+none(passes, 'setInterval(fetchCode', '60s pass-code refresh gone from pass page');
+none(passes, "id='countdown'", 'countdown element gone from pass page');
+none(passes, 'Next code in ', 'countdown text gone from pass page');
+none(passes, 'Gate code', 'Gate code text gone from pass page');
+none(passes, 'changes every minute', 'changes-every-minute text gone from pass page');
+none(passes, 'Could not refresh the code', 'refresh-failure hint gone from pass page');
+none(passes, 'Code expired', 'Code expired text gone from pass page');
 every(scanPages, 'Type the pass code', 'scan manual label in scan page');
-every(scanPages, 'Enter the code from the pass, e.g. NNC27-XXXXXXXXXX:AB12CD34', 'CODE:ENTRY hint in scan page');
+every(scanPages, 'Enter the pass code from the pass, e.g. ABCDEFGHJKLMNPQRSTUVWXYZ', 'raw-token hint in scan page');
+none(scanPages, 'Code expired', 'Code expired text gone from scan page');
+none(scanPages, ':AB12CD34', 'CODE:ENTRY example gone from scan page');
 
 console.log(`passed ${pass}, failed ${fail}`);

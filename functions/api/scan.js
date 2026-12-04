@@ -1,8 +1,10 @@
-import { json, guard, limited, readJson, entryCode, entryWindow, normTxn } from '../../lib/util.js';
-// Rotating QR: the gate accepts ONLY the combined format "CODE:ENTRY", where ENTRY is
-// the 8-char HMAC entry code for the current (or previous) 60-second window, keyed by
-// the registration's qr_token (see lib/util.js entryCode/entryWindow). The old raw
-// 24-char qr_token is REJECTED, so a photographed pass cannot be reused later.
+import { json, guard, limited, readJson, normTxn } from '../../lib/util.js';
+// The gate accepts the raw 24-char qr_token (the QR on the pass encodes it).
+// No expiry: the token is fixed, so a printed / photographed pass stays valid
+// until it is used once. ALREADY USED + the CNIC name check at the gate are the
+// protections against reuse. (The rotating QR / CODE:ENTRY expiry system was
+// removed 2026-12-04 on Esum's decision; see git history commit b1f01f6b for
+// the removed design.)
 //
 // Rejection reasons are SPECIFIC, never a generic "Invalid". The API returns
 // `reason` (short title) + `reasonDetail` (one full sentence) on every used/invalid
@@ -10,7 +12,6 @@ import { json, guard, limited, readJson, entryCode, entryWindow, normTxn } from 
 //   Already scanned           — the pass was already used at the gate.
 //   Code not found            — the code does not match any pass.
 //   Registration not approved — the registration exists but is not approved yet.
-//   Code expired              — the rotating-QR entry code is stale (not this or last minute).
 //   No transaction ID found   — a transaction-ID lookup matched no registration.
 // The accept response also carries `code` (registration code) and `txn`
 // (transaction ID) so the gate can show both on the ALLOW card.
@@ -18,7 +19,6 @@ const REASONS = {
   scanned: ['Already scanned', 'This pass was already used at the gate.'],
   notFound: ['Code not found', 'This code does not match any pass.'],
   notApproved: ['Registration not approved', 'This registration is not approved yet.'],
-  expired: ['Code expired', 'This QR code has expired. Open the pass again for a new code.'],
   noTxn: ['No transaction ID found', 'No transaction ID found for this pass.'],
 };
 const withReason = (d, key) => { const [reason, reasonDetail] = REASONS[key]; return json({ ...d, reason, reasonDetail }); };
@@ -30,27 +30,21 @@ export async function onRequestPost({ request, env }) {
   const b = await readJson(request, 2 * 1024 * 1024);
   if (b instanceof Response) return b;
   const t = String(b.token || '').trim().toUpperCase();
-  // --- Pass-code scan: "CODE:ENTRY" (rotating QR) ---
-  if (/^NNC27-[A-Z0-9]{10}:[0-9A-F]{8}$/.test(t)) {
-    const [code, entry] = t.split(':');
+  // --- Raw pass token: 24 chars, looked up by qr_token ---
+  if (/^[A-Z0-9]{24}$/.test(t)) {
     const r = await env.DB.prepare(
-      'SELECT name,category,institution,used_at,status,qr_token,txn_id FROM registrations WHERE code=?'
-    ).bind(code).first();
+      'SELECT name,category,institution,used_at,status,code,txn_id FROM registrations WHERE qr_token=?'
+    ).bind(t).first();
     if (!r) return withReason({ result: 'invalid' }, 'notFound');
-    if (r.status !== 'approved') return withReason({ result: 'invalid', name: r.name, category: r.category, institution: r.institution, code }, 'notApproved');
-    if (!r.qr_token) return withReason({ result: 'invalid', name: r.name, category: r.category, institution: r.institution, code }, 'notFound');
-    if (r.used_at) return withReason({ result: 'used', name: r.name, category: r.category, institution: r.institution, at: r.used_at, code, txn: r.txn_id }, 'scanned');
-    const w = entryWindow();
-    const cur = await entryCode(r.qr_token, w);
-    const prev = await entryCode(r.qr_token, w - 1);
-    if (entry !== cur && entry !== prev) return withReason({ result: 'invalid', name: r.name, category: r.category, institution: r.institution, code }, 'expired');
+    if (r.status !== 'approved') return withReason({ result: 'invalid', name: r.name, category: r.category, institution: r.institution, code: r.code, txn: r.txn_id }, 'notApproved');
+    if (r.used_at) return withReason({ result: 'used', name: r.name, category: r.category, institution: r.institution, at: r.used_at, code: r.code, txn: r.txn_id }, 'scanned');
     const now = new Date().toISOString();
     const up = await env.DB.prepare(
-      "UPDATE registrations SET used_at=? WHERE code=? AND status='approved' AND used_at IS NULL"
-    ).bind(now, code).run();
-    if (up.meta.changes === 1) return json({ result: 'ok', name: r.name, category: r.category, institution: r.institution, code, txn: r.txn_id });
-    const r2 = await env.DB.prepare('SELECT name,category,institution,used_at,txn_id FROM registrations WHERE code=?').bind(code).first();
-    return withReason({ result: 'used', name: r2.name, category: r2.category, institution: r2.institution, at: r2.used_at, code, txn: r2.txn_id }, 'scanned');
+      "UPDATE registrations SET used_at=? WHERE qr_token=? AND status='approved' AND used_at IS NULL"
+    ).bind(now, t).run();
+    if (up.meta.changes === 1) return json({ result: 'ok', name: r.name, category: r.category, institution: r.institution, code: r.code, txn: r.txn_id });
+    const r2 = await env.DB.prepare('SELECT name,category,institution,used_at,code,txn_id FROM registrations WHERE qr_token=?').bind(t).first();
+    return withReason({ result: 'used', name: r2.name, category: r2.category, institution: r2.institution, at: r2.used_at, code: r2.code, txn: r2.txn_id }, 'scanned');
   }
   // --- Transaction-ID lookup: a bare transaction ID (not a pass code) ---
   // The gate never admits by transaction ID (the QR pass is the entry proof).
@@ -68,6 +62,6 @@ export async function onRequestPost({ request, env }) {
     if (r.used_at) return withReason({ result: 'used', name: r.name, category: r.category, institution: r.institution, at: r.used_at, code: r.code, txn: r.txn_id }, 'scanned');
     return withReason({ result: 'invalid', name: r.name, category: r.category, institution: r.institution, code: r.code, txn: r.txn_id }, 'notFound');
   }
-  // Anything else (malformed code, raw 24-char token, too short/long) is not a pass.
+  // Anything else (malformed code, unknown code) is not a pass.
   return withReason({ result: 'invalid' }, 'notFound');
 }
