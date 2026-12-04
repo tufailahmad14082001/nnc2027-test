@@ -1,6 +1,49 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Gate scanner · National Nurses Convention 2027</title><link rel="stylesheet" href="/app.css">
+<style>
+/* Gate scanner — picked Material designs (Design 4 main box, Design 5 accept/reject).
+   Inline + hardcoded palette so root and demo render identically. */
+.scan-on .top,.scan-on .page-title{display:none}
+.sc-choice{background:#F7F9FA;border:1px solid #E2E8F0;border-radius:16px;padding:12px;margin:16px 0}
+.sc-head,.sc-body{background:#fff;border:1px solid #E2E8F0;border-radius:16px;box-shadow:0 1px 3px rgba(23,65,107,.08);padding:18px}
+.sc-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.sc-head img{width:64px;height:64px;flex:none;border-radius:50%;background:#fff;object-fit:cover;padding:3px;border:1px solid #E2E8F0}
+.sc-head b{display:block;font-size:1.12rem;color:#17416B;line-height:1.3}
+.sc-head span{display:block;font-size:.95rem;color:#5A6B7D;margin-top:2px}
+.sc-body .hint{margin:0 0 14px;text-align:center;color:#5A6B7D;font-size:.95rem}
+.sc-body button{width:100%;min-height:52px;border-radius:16px;font-size:1.05rem;font-weight:700;margin-top:0;background:#0F766E;border:1px solid #0F766E;color:#fff}
+.sc-body button:hover{background:#0B5E58;border-color:#0B5E58}
+.sc-body button+button{margin-top:12px}
+.sc-body button.sec{background:#fff;color:#17416B;border:1px solid #CBD5E1}
+.sc-body button.sec:hover{background:#E6F4F2;border-color:#0F766E;color:#0F766E}
+.sc-res{background:#fff;border:1px solid #E2E8F0;border-radius:16px;box-shadow:0 1px 3px rgba(23,65,107,.08);padding:22px 18px;margin:16px 0;text-align:center}
+.sc-mark{width:76px;height:76px;border-radius:50%;margin:2px auto 10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.2rem;font-weight:700}
+.sc-mark.ok{background:#0F766E}
+.sc-mark.bad{background:#C62828}
+.sc-status{font-size:1.25rem;font-weight:700;color:#17416B;margin:0 0 2px}
+.sc-status.bad{color:#C62828}
+.sc-name{font-size:1.12rem;font-weight:700;color:#243B53;margin:2px 0 0}
+.sc-sub{color:#5A6B7D;font-size:.92rem;margin:2px 0 0}
+.sc-ids{background:#E6F4F2;border-radius:12px;padding:14px 16px;margin:14px 0 4px;text-align:left}
+.sc-ids label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0F766E;margin:0}
+.sc-ids b{display:block;font-size:1.12rem;font-weight:700;color:#17416B;margin:0 0 8px;overflow-wrap:anywhere}
+.sc-ids b:last-child{margin-bottom:0}
+.sc-reason{background:#FDECEA;border-radius:12px;padding:14px 16px;margin:14px 0 4px;text-align:left}
+.sc-reason label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#C62828;margin:0}
+.sc-reason b{display:block;font-size:1.12rem;font-weight:700;color:#C62828;margin:2px 0}
+.sc-reason p{margin:2px 0 0;color:#C62828;font-size:.95rem}
+.sc-rows{margin:10px 0 4px;text-align:left}
+.sc-row{display:flex;justify-content:space-between;gap:12px;padding:.6em 0;border-bottom:1px solid #E2E8F0;font-size:.95rem}
+.sc-row:last-child{border-bottom:0}
+.sc-row span{color:#5A6B7D;flex:none}
+.sc-row b{font-weight:600;text-align:right;overflow-wrap:anywhere;color:#243B53}
+.sc-res button{width:100%;min-height:52px;border-radius:16px;font-size:1.02rem;font-weight:700;margin-top:14px}
+.sc-res button.ok{background:#0F766E;border:1px solid #0F766E;color:#fff}
+.sc-res button.ok:hover{background:#0B5E58;border-color:#0B5E58}
+.sc-res button.bad{background:#fff;border:1px solid #C62828;color:#C62828}
+.sc-res button.bad:hover{background:#FDECEA}
+</style>
 <script src="/vendor/html5-qrcode.min.js"></script></head><body><main>
 <header class="top">
   <img src="https://nnc2027.pages.dev/images/nsm-logo.png" alt="Nursing Student Movement logo" class="logo">
@@ -14,7 +57,19 @@
 <h2 class="page-title">Gate scanner</h2>
 <div class="card" id="login"><label for="key">Gate key</label><input id="key" type="password"><p class="key-hint">Example: NNC27-TEST-GATE-XXXXXXXXXXXXXXXX</p><button id="in">Start scanning</button></div>
 <div id="app" hidden>
-  <div class="card" id="choice"><button id="modeCam">Scan with camera</button><button id="modeMan" class="sec">Enter code manually</button></div>
+  <div id="choice">
+    <div class="sc-choice">
+      <div class="sc-head">
+        <img src="https://nnc2027.pages.dev/images/nsm-logo.png" alt="Nursing Student Movement logo">
+        <div><b>National Nurses Convention 2027</b><span>Gate scanner</span></div>
+      </div>
+      <div class="sc-body">
+        <p class="hint">Choose how to check a pass</p>
+        <button id="modeCam">Scan with camera</button>
+        <button id="modeMan" class="sec">Enter code manually</button>
+      </div>
+    </div>
+  </div>
   <div id="camMode" hidden>
     <div class="card"><div id="reader"></div><p class="hint" style="text-align:center">Point the camera at the student's QR pass</p></div>
     <button id="backCam" class="sec">Back</button>
@@ -26,42 +81,49 @@
   <div id="res" aria-live="polite"></div>
 </div>
 <script>
-const $=s=>document.querySelector(s);let key='',busy=false;
-function initials(n){return n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}
-function field(label,value,wide){const f=document.createElement('div');f.className='field'+(wide?' wide':'');const s=document.createElement('span');s.textContent=label;const b=document.createElement('b');b.textContent=value;f.append(s,b);return f}
+const $=s=>document.querySelector(s);let key='',busy=false,lastCode='';
 function showResult(d){
   const r=$('#res');r.textContent='';
   const ok=d.result==='ok',used=d.result==='used';
-  const banner=document.createElement('div');banner.className='big '+(ok?'ok':'bad');
-  banner.textContent=ok?'ALLOW':used?'ALREADY USED':(d.error||'INVALID PASS');r.append(banner);
-  if(!d.name)return;
-  const card=document.createElement('div');card.className='card';
-  const prof=document.createElement('div');prof.className='profile';
-  const av=document.createElement('div');av.className='avatar';av.textContent=initials(d.name);prof.append(av);
-  const who=document.createElement('div');who.className='who';
-  const nm=document.createElement('b');nm.textContent=d.name;who.append(nm);
-  const sub=document.createElement('small');sub.textContent=[d.category,d.institution].filter(Boolean).join(' · ');who.append(sub);
-  prof.append(who);
-  const pill=document.createElement('span');pill.className='pill '+(ok?'ok':used?'warn':'bad');pill.textContent=ok?'ALLOW':used?'ALREADY USED':'INVALID';prof.append(pill);
-  card.append(prof);
-  const fields=document.createElement('div');fields.className='fields';
-  fields.append(field('Result',ok?'Allowed entry':used?'Already entered':'Invalid pass'));
-  if(d.category)fields.append(field('Category',d.category));
-  if(d.institution)fields.append(field('Institution',d.institution,true));
-  if(used&&d.at)fields.append(field('First entry',new Date(d.at).toLocaleString(),true));
-  if(ok)fields.append(field('Entry time',new Date().toLocaleString(),true));
-  card.append(fields);
-  const nx=document.createElement('button');nx.className='sec';nx.textContent='Next person';nx.onclick=()=>{r.textContent=''};card.append(nx);
+  const card=document.createElement('div');card.className='sc-res';
+  const mark=document.createElement('div');mark.className='sc-mark '+(ok?'ok':'bad');mark.textContent=ok?'✓':'✕';card.append(mark);
+  const st=document.createElement('p');st.className='sc-status'+(ok?'':' bad');st.textContent=ok?'ALLOW':'REJECTED';card.append(st);
+  if(d.name){
+    const nm=document.createElement('p');nm.className='sc-name';nm.textContent=d.name;card.append(nm);
+    const sub=document.createElement('p');sub.className='sc-sub';sub.textContent=[d.category,d.institution].filter(Boolean).join(' · ');card.append(sub);
+  }
+  if(ok){
+    const ids=document.createElement('div');ids.className='sc-ids';
+    const l1=document.createElement('label');l1.textContent='Transaction ID';ids.append(l1);
+    const v1=document.createElement('b');v1.textContent=d.txn||'—';ids.append(v1);
+    const l2=document.createElement('label');l2.textContent='Registration Code';ids.append(l2);
+    const v2=document.createElement('b');v2.textContent=d.code||lastCode||'—';ids.append(v2);
+    card.append(ids);
+  }else{
+    const rs=document.createElement('div');rs.className='sc-reason';
+    const rl=document.createElement('label');rl.textContent='Reason';rs.append(rl);
+    const rt=document.createElement('b');rt.textContent=d.reason||'Code not found';rs.append(rt);
+    const rd=document.createElement('p');rd.textContent=d.reasonDetail||'This code does not match any pass.';rs.append(rd);
+    card.append(rs);
+  }
+  const rows=document.createElement('div');rows.className='sc-rows';
+  const addRow=(label,value)=>{if(!value)return;const row=document.createElement('div');row.className='sc-row';const s=document.createElement('span');s.textContent=label;const b=document.createElement('b');b.textContent=value;row.append(s,b);rows.append(row)};
+  if(d.category)addRow('Category',d.category);
+  if(d.institution)addRow('Institution',d.institution);
+  if(used&&d.at)addRow('First entry',new Date(d.at).toLocaleString());
+  if(ok)addRow('Entry time',new Date().toLocaleString());
+  if(rows.childElementCount)card.append(rows);
+  const nx=document.createElement('button');nx.className=ok?'ok':'bad';nx.textContent='Next person';nx.onclick=()=>{r.textContent=''};card.append(nx);
   r.append(card)}
-async function check(token){if(busy)return;busy=true;
+async function check(token){if(busy)return;busy=true;lastCode=String(token||'').split(':')[0].trim().toUpperCase();
  try{const x=await fetch('/api/scan',{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify({token})});const d=await x.json();showResult(d)}
- catch{const r=$('#res');r.textContent='';const b=document.createElement('div');b.className='big bad';b.textContent='No connection';r.append(b)}
+ catch{const r=$('#res');r.textContent='';const c=document.createElement('div');c.className='sc-res';const s=document.createElement('p');s.className='sc-status bad';s.textContent='No connection';c.append(s);const p=document.createElement('p');p.className='sc-sub';p.textContent='Check the internet and try again.';c.append(p);r.append(c)}
  setTimeout(()=>busy=false,2500)}
 let scanner=null;
 function showChoice(){$('#choice').hidden=false;$('#camMode').hidden=true;$('#manMode').hidden=true}
 async function stopCamera(){if(!scanner)return;try{await scanner.stop();await scanner.clear()}catch{}scanner=null}
 function startCamera(){scanner=new Html5Qrcode('reader');scanner.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or go back and enter the code manually.'})}
-$('#in').onclick=()=>{key=$('#key').value;$('#login').hidden=true;$('#app').hidden=false;showChoice()};
+$('#in').onclick=()=>{key=$('#key').value;document.body.classList.add('scan-on');$('#login').hidden=true;$('#app').hidden=false;showChoice()};
 $('#modeCam').onclick=()=>{$('#choice').hidden=true;$('#camMode').hidden=false;startCamera()};
 $('#modeMan').onclick=()=>{$('#choice').hidden=true;$('#manMode').hidden=false};
 $('#backCam').onclick=async()=>{await stopCamera();showChoice()};
