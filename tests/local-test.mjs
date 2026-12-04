@@ -18,7 +18,8 @@ const reg = await I('functions/api/register.js'), imp = await I('functions/api/a
   scan = await I('functions/api/scan.js'), exp = await I('functions/api/admin/export.js'), lst = await I('functions/api/admin/list.js'), sta = await I('functions/api/status.js'),
   util = await I('lib/util.js'),
   cfg = await I('functions/api/config.js'), mw = await I('functions/api/_middleware.js'),
-  lgn = await I('functions/api/admin/login.js'), sts = await I('functions/api/admin/stats.js');
+  lgn = await I('functions/api/admin/login.js'), sts = await I('functions/api/admin/stats.js'),
+  act = await I('functions/api/admin/activity.js');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL:', m)); };
 const rq = (body, h = {}, method = 'POST') => new Request('http://x/', { method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': h.ip || '1.1.1.1', ...h }, body: method === 'GET' ? undefined : JSON.stringify(body) });
 let n = 0;
@@ -335,6 +336,27 @@ q = await dec.onRequestPost({ request: rq({ action: 'approve', id: VW.id, reason
 ok(row(VW.code).status === 'approved' && row(VW.code).decided_by === 'Finance One', 'decided_by is the admin name');
 ok(db.prepare('SELECT actor FROM decisions WHERE reg_id=?').get(VW.id).actor === 'Finance One', 'decisions actor is the admin name');
 
+// ---- Activity log endpoint ----
+// decisions already logged above: M approved, M2 approved+rejected, VW approved by Finance One
+const rqGet = (q, h = {}) => new Request('http://x/' + q, { method: 'GET', headers: { 'cf-connecting-ip': '1.1.1.1', ...h } });
+let acR = await act.onRequestGet({ request: rq(null, A, 'GET'), env });
+let acJ = await acR.json();
+ok(acR.status === 200 && acJ.ok === true && Array.isArray(acJ.rows) && acJ.rows.length >= 3, 'activity returns rows: ' + acJ.rows.length);
+ok(acJ.rows[0].created_at >= acJ.rows[acJ.rows.length - 1].created_at, 'activity newest first');
+const acM2 = acJ.rows.find(r => r.code === M2.code && r.action === 'reject');
+ok(acM2 && acM2.actor === 'Admin' && acM2.old_status === 'approved' && acM2.new_status === 'rejected' && acM2.reason === 'payment not verified' && acM2.name, 'activity reject row joins student name/code/reason: ' + JSON.stringify(acM2));
+const acVW = acJ.rows.find(r => r.code === VW.code);
+ok(acVW && acVW.actor === 'Finance One' && acVW.action === 'approve', 'activity actor is the admin name');
+ok(acJ.rows.every(r => typeof r.id === 'string' && typeof r.actor === 'string' && typeof r.action === 'string' && typeof r.created_at === 'string' && typeof r.reg_id === 'string'), 'activity row shape');
+acR = await act.onRequestGet({ request: rq(null, V, 'GET'), env }); ok(acR.status === 200, 'viewer activity ok: ' + acR.status);
+acR = await act.onRequestGet({ request: rq(null, { 'x-admin-key': 'wrong' }, 'GET'), env }); ok(acR.status === 401, 'wrong key activity rejected: ' + acR.status);
+acR = await act.onRequestGet({ request: rqGet('?limit=1', A), env }); acJ = await acR.json();
+ok(acR.status === 200 && acJ.rows.length === 1 && acJ.nextCursor, 'activity limit=1 + nextCursor');
+const acFirst = acJ.rows[0].id;
+acR = await act.onRequestGet({ request: rqGet('?limit=1&cursor=' + encodeURIComponent(acJ.nextCursor), A), env }); acJ = await acR.json();
+ok(acR.status === 200 && acJ.rows.length === 1 && acJ.rows[0].id !== acFirst, 'activity cursor page 2 differs');
+acR = await act.onRequestGet({ request: rqGet('?cursor=nope', A), env }); ok(acR.status === 400, 'activity bad cursor 400: ' + acR.status);
+
 // ---- Stats endpoint ----
 let stR = await sts.onRequestGet({ request: rq(null, AT, 'GET'), env });
 let stJ = await stR.json();
@@ -520,5 +542,15 @@ none(admins, 'entered-card', 'pinned Entered card markup gone from admin page');
 none(admins, 'class="chip', 'filter chips gone from admin page');
 none(admins, 'class="filter-row"', 'filter-row gone from admin page');
 none(admins, 'chipCounts', 'chipCounts gone from admin page');
+
+// Activity log — 5th bottom-nav tab (admin + viewer), newest-first list with search
+every(admins, '{key:"activity", label:"Activity", ic:"clock"}', 'Activity nav item in admin page');
+every(admins, "/api/admin/activity", 'activity endpoint wired in admin page');
+every(admins, 'renderActivity', 'activity renderer in admin page');
+every(admins, 'activityListHtml', 'activity list renderer in admin page');
+every(admins, 'loadActivity', 'activity loader in admin page');
+every(admins, 'menuActivity', 'Activity shortcut in profile menu');
+every(admins, 'activitySearchInput', 'activity search input in admin page');
+every(admins, '.act-reason', 'activity reason CSS in admin page');
 
 console.log(`passed ${pass}, failed ${fail}`);

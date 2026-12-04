@@ -136,6 +136,9 @@
   .entered-date{font-size:11.5px;color:var(--faint);white-space:nowrap;}
   .entered-empty{padding:12px 2px 10px;font-size:13.5px;color:var(--muted);}
 
+  /* ---------- Activity log ---------- */
+  .act-reason{display:block;font-size:13px;color:var(--muted);margin-top:3px;}
+
   /* ---------- Search & filters ---------- */
   .search-wrap{position:relative;margin-bottom:10px;}
   .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none;}
@@ -604,6 +607,7 @@ var state={
   section:"students",
   filter:"all",          /* all | pending | approved | rejected | entered */
   search:"",
+  activitySearch:"",
   stmtSource:"easypaisa",
   stmtMatches:null,      /* null = no preview run yet */
   chartMetric:"regs"     /* regs | approvals | money */
@@ -769,7 +773,7 @@ function logout(){
   clearSession();
   state.loggedIn=false; state.stmtMatches=null; state.detailRow=null;
   closeModal(); closeDetail(true);
-  statsData=null; enteredData=null; resetCaches();
+  statsData=null; enteredData=null; activityData=null; state.activitySearch=""; resetCaches();
   renderLogin();
 }
 /* After a successful login (or a stored session): show the app shell,
@@ -777,7 +781,7 @@ function logout(){
    load, clear the session and show the login again with the error. */
 async function enterApp(){
   state.loggedIn=true;
-  state.section="students"; state.filter="all"; state.search="";
+  state.section="students"; state.filter="all"; state.search=""; state.activitySearch="";
   state.stmtMatches=null;
   renderApp(true);
   try{
@@ -800,7 +804,8 @@ function renderApp(withLoading){
     {key:"students", label:"Students", ic:"users"},
     {key:"statement", label:"Statement", ic:"file"},
     {key:"backup", label:"Backup", ic:"download"},
-    {key:"graphs", label:"Graphs", ic:"chart"}
+    {key:"graphs", label:"Graphs", ic:"chart"},
+    {key:"activity", label:"Activity", ic:"clock"}
   ];
   var navHtml=navItems.map(function(n){
     if(n.key==="statement" && isViewer) return "";
@@ -844,12 +849,16 @@ function goSection(key){
   if(key==="students"){
     loadEntered().then(function(){ if(state.section==="students" && state.loggedIn) renderStudents(false); });
   }
+  if(key==="activity"){
+    loadActivity(false).then(function(){ if(state.section==="activity" && state.loggedIn) renderActivity(false); });
+  }
 }
 function renderSection(withLoading){
   if(state.section==="students") renderStudents(withLoading);
   else if(state.section==="statement") renderStatement();
   else if(state.section==="backup") renderBackup();
   else if(state.section==="graphs") renderGraphs();
+  else if(state.section==="activity") renderActivity(withLoading);
 }
 
 /* "Collected today" from GET /api/admin/stats days (30 days, UTC, amount =
@@ -976,6 +985,117 @@ function enteredListHtml(){
     body+='<div class="entered-empty">Showing the latest '+rows.length+' of '+count+' entered.</div>';
   }
   return searchNote+body;
+}
+
+
+/* ---------------- Activity log ---------------- */
+/* Every approve/reject decision, newest first, from GET /api/admin/activity.
+   Read-only: viewers see it too. Search filters the loaded rows (name, code,
+   actor, reason) — same client-side pattern as the Entered tab. */
+var activityData=null; /* null = not loaded yet; "error" = load failed; {rows, nextCursor} */
+async function loadActivity(more){
+  try{
+    var url='/api/admin/activity';
+    if(more && activityData && activityData.nextCursor) url+='?cursor='+encodeURIComponent(activityData.nextCursor);
+    var d=await api(url);
+    if(more && activityData && activityData.rows){
+      activityData={rows:activityData.rows.concat(d.rows||[]), nextCursor:d.nextCursor||null};
+    } else {
+      activityData={rows:d.rows||[], nextCursor:d.nextCursor||null};
+    }
+  }catch(e){
+    activityData="error";
+  }
+  return activityData;
+}
+function activityVisibleRows(){
+  var rows=(activityData&&activityData.rows)||[];
+  var q=norm(state.activitySearch||"");
+  if(!q) return rows;
+  return rows.filter(function(r){
+    return norm((r.name||"")+" "+(r.code||"")+" "+(r.actor||"")+" "+(r.reason||"")).indexOf(q)!==-1;
+  });
+}
+function activityListHtml(){
+  if(activityData===null){
+    return '<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading activity…</div><p>Fetching who approved or rejected what.</p></div>';
+  }
+  if(activityData==="error"){
+    return '<div class="state-box"><div class="state-title">Could not load the activity log</div><p>Open the Activity tab again to retry.</p></div>';
+  }
+  var rows=activityData.rows||[];
+  if(!rows.length){
+    return '<div class="state-box"><div class="state-title">No activity yet</div><p>When someone approves or rejects a registration, it appears here.</p></div>';
+  }
+  var list=activityVisibleRows();
+  if(!list.length){
+    return '<div class="state-box"><div class="state-title">No results found</div><p>No activity matches your search.</p><button class="btn btn-outline btn-sm" id="btnActivityReset" type="button">Clear search</button></div>';
+  }
+  var searchNote = state.activitySearch
+    ? '<p class="hint" style="margin:0 0 8px;">Searching the '+rows.length+' loaded '+(rows.length===1?"decision":"decisions")+'.</p>'
+    : "";
+  var body='<div class="entered-list">'+list.map(function(r){
+    var approved=r.action==="approve";
+    return '<div class="entered-row">'+
+      '<span class="initials'+(approved?"":" teal")+'">'+esc(initials(r.actor||"?"))+'</span>'+
+      '<span class="row-main">'+
+        '<span class="row-name">'+esc(r.name||"Unknown student")+' <span class="pill '+(approved?"approved":"rejected")+'">'+(approved?"Approved":"Rejected")+'</span></span>'+
+        '<span class="row-meta" style="display:block;">'+esc(r.old_status||"")+' \u2192 '+esc(r.new_status||"")+' \u00b7 by '+esc(r.actor||"")+'</span>'+
+        '<span class="row-code mono" style="display:block;">'+esc(r.code||"")+'</span>'+
+        '<span class="act-reason">'+esc(r.reason||"")+'</span>'+
+      '</span>'+
+      '<span class="entered-side">'+
+        '<span class="entered-time num">'+esc(fmtTimeOnly(r.created_at))+'</span>'+
+        '<span class="entered-date">'+esc(fmtDateOnly(r.created_at))+'</span></span>'+
+    '</div>';
+  }).join("")+'</div>';
+  if(activityData.nextCursor){
+    body+='<button class="load-more" id="btnActivityMore" type="button">Load more (50)</button>';
+  }
+  return searchNote+body;
+}
+function renderActivityList(){
+  var area=el("activityArea");
+  if(!area) return;
+  area.innerHTML=activityListHtml();
+  var more=el("btnActivityMore");
+  if(more) more.addEventListener("click",async function(){
+    more.disabled=true; more.textContent="Loading\u2026";
+    await loadActivity(true);
+    if(state.section==="activity") renderActivityList();
+  });
+  var rs=el("btnActivityReset");
+  if(rs) rs.addEventListener("click",function(){
+    state.activitySearch=""; renderActivity(false); el("activitySearchInput").focus();
+  });
+}
+function renderActivity(withLoading){
+  var main=el("mainArea");
+  if(!main) return;
+  var search=state.activitySearch||"";
+  main.innerHTML =
+    '<h2 class="section-title">Activity</h2><div class="gold-rule"></div>'+
+    '<p class="section-sub">Every approve and reject, newest first \u2014 who did it, when, and the reason.</p>'+
+    '<div class="search-wrap">'+icon("search")+
+      '<input class="search-input" id="activitySearchInput" type="search" inputmode="search" placeholder="Search name, code or actor" value="'+esc(search)+'" aria-label="Search activity" />'+
+      '<button class="search-clear" id="activitySearchClear" type="button" aria-label="Clear search" style="'+(search?"":"display:none;")+'">'+icon("x")+'</button>'+
+    '</div>'+
+    '<div id="activityArea">'+(withLoading&&activityData===null?'<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading activity…</div><p>Fetching who approved or rejected what.</p></div>':"")+'</div>';
+  var input=el("activitySearchInput");
+  input.addEventListener("input",function(){
+    state.activitySearch=this.value;
+    renderActivityList();
+    var cb=el("activitySearchClear");
+    if(cb) cb.style.display=state.activitySearch?"":"none";
+  });
+  var clearBtn=el("activitySearchClear");
+  clearBtn.addEventListener("click",function(){
+    state.activitySearch=""; renderActivity(false); el("activitySearchInput").focus();
+  });
+  renderActivityList();
+  if(activityData===null){
+    loadActivity(false).then(function(){ if(state.section==="activity"&&state.loggedIn) renderActivityList(); });
+  }
 }
 
 /* ---------------- Students ---------------- */
@@ -1265,6 +1385,7 @@ function openProfile(){
     (isViewer?"":'<button class="menu-item" id="menuStatement" type="button">'+icon("file")+'<span>Statement</span></button>')+
     '<button class="menu-item" id="menuBackup" type="button">'+icon("download")+'<span>Backup (CSV)</span></button>'+
     '<button class="menu-item" id="menuGraphs" type="button">'+icon("chart")+'<span>Graphs</span></button>'+
+    '<button class="menu-item" id="menuActivity" type="button">'+icon("clock")+'<span>Activity</span></button>'+
     '<button class="menu-item danger" id="menuLogout" type="button">'+icon("logout")+'<span>Logout</span></button>'
   );
   function bind(id,section){
@@ -1275,6 +1396,7 @@ function openProfile(){
   bind("menuStatement","statement");
   bind("menuBackup","backup");
   bind("menuGraphs","graphs");
+  bind("menuActivity","activity");
   el("menuLogout").addEventListener("click",function(){
     openModal(
       '<h2>Logout?</h2><p class="modal-sub">You are logged in as '+esc(who)+' ('+(isViewer?"View-only":"Admin")+').</p>'+
