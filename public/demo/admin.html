@@ -127,18 +127,6 @@
   }
 
   /* ---------- Entered (gate entries) ---------- */
-  .entered-card{padding:14px 14px 6px;margin-bottom:14px;}
-  .entered-head{display:flex;align-items:flex-start;gap:11px;}
-  .entered-check{width:40px;height:40px;border-radius:50%;flex:0 0 auto;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;}
-  .entered-check svg{width:21px;height:21px;}
-  .entered-titles{flex:1;min-width:0;}
-  .entered-title{font-size:17px;font-weight:800;color:var(--navy);line-height:1.25;}
-  @media (prefers-color-scheme: dark){.entered-title{color:#DCE9F4;}}
-  .entered-sub{font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:1px;}
-  .entered-count{flex:0 0 auto;text-align:right;}
-  .entered-count .ec-num{font-size:30px;font-weight:800;color:var(--teal);line-height:1;}
-  @media (prefers-color-scheme: dark){.entered-count .ec-num{color:#7FD1C8;}}
-  .entered-count .ec-label{font-size:12px;color:var(--muted);margin-top:2px;}
   .entered-list{margin-top:6px;}
   .entered-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid var(--border);}
   .entered-row .row-code{font-size:11.5px;color:var(--faint);}
@@ -161,22 +149,22 @@
     width:40px;height:40px;min-height:40px;border:none;background:transparent;color:var(--muted);
     display:flex;align-items:center;justify-content:center;border-radius:50%;
   }
-  .filter-row{display:flex;flex-wrap:nowrap;gap:5px;margin-bottom:12px;}
-  .chip{
-    min-height:36px;padding:0 8px;border-radius:999px;border:1px solid var(--border);
-    background:var(--card);color:var(--muted);font-size:12px;font-weight:600;
-    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  /* Five equal tabs (label over count) so all five fit on one line at 390px and 360px. */
+  .tab-bar{display:flex;gap:5px;margin-bottom:12px;}
+  .stab{
+    flex:1 1 0;min-width:0;min-height:48px;padding:6px 2px;border-radius:12px;border:1px solid var(--border);
+    background:var(--card);color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
   }
-  .chip .chip-count{font-size:11px;background:var(--navy-bg);color:var(--navy);border-radius:999px;padding:1px 6px;font-weight:700;}
+  .stab .stab-label{font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap;}
+  .stab .stab-count{font-size:11px;font-weight:700;background:var(--navy-bg);color:var(--navy);border-radius:999px;padding:1px 7px;line-height:1.4;}
   @media (max-width:360px){
-    /* Narrow phones: tighten the chips slightly so all four still fit on one line */
-    .filter-row{gap:4px;}
-    .chip{padding:0 6px;}
-    .chip .chip-count{padding:1px 5px;}
+    .tab-bar{gap:4px;}
+    .stab .stab-label{font-size:11.5px;}
   }
-  @media (prefers-color-scheme: dark){.chip .chip-count{color:#CFE0EE;}}
-  .chip.active{background:var(--navy);border-color:var(--navy);color:#fff;}
-  .chip.active .chip-count{background:rgba(255,255,255,.22);color:#fff;}
+  @media (prefers-color-scheme: dark){.stab .stab-count{color:#CFE0EE;}}
+  .stab.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .stab.active .stab-count{background:rgba(255,255,255,.22);color:#fff;}
 
   /* ---------- Student rows ---------- */
   .student-list{display:flex;flex-direction:column;gap:8px;}
@@ -614,7 +602,7 @@ function clearSession(){
 var state={
   loggedIn:false,
   section:"students",
-  filter:"all",          /* all | pending | approved | rejected */
+  filter:"all",          /* all | pending | approved | rejected | entered */
   search:"",
   stmtSource:"easypaisa",
   stmtMatches:null,      /* null = no preview run yet */
@@ -656,6 +644,11 @@ async function loadStatusPage(status,cursor){
 /* Load the first page(s) for the current filter. Throws on auth/network
    failure — the caller shows the login screen with the error. */
 async function loadFilter(){
+  if(state.filter==='entered'){
+    /* The Entered tab reads GET /api/admin/entered (loaded separately). */
+    await loadEntered();
+    return;
+  }
   if(state.filter==='all'){
     await Promise.all([
       loadStatusPage('pending',null),
@@ -667,6 +660,7 @@ async function loadFilter(){
   }
 }
 async function loadMore(){
+  if(state.filter==='entered') return; /* Entered list has no pagination (capped at 500 by the API). */
   if(state.filter==='all'){
     var jobs=[];
     ['pending','approved','rejected'].forEach(function(s){
@@ -678,11 +672,13 @@ async function loadMore(){
   }
 }
 function hasMore(){
+  if(state.filter==='entered') return false;
   if(state.filter==='all') return ['pending','approved','rejected'].some(function(s){ return !!rowCaches[s].nextCursor; });
   return !!rowCaches[state.filter].nextCursor;
 }
 function loadedRows(){
   var rows;
+  if(state.filter==='entered') return [];
   if(state.filter==='all'){
     rows=rowCaches.pending.rows.concat(rowCaches.approved.rows,rowCaches.rejected.rows);
     rows=rows.slice().sort(function(a,b){
@@ -933,82 +929,92 @@ function fmtDateOnly(iso){ /* ISO timestamp -> "4 Dec 2026" (device time) */
   if(isNaN(d.getTime())) return "";
   return d.getDate()+" "+MONTHS[d.getMonth()]+" "+d.getFullYear();
 }
-function enteredHtml(){
-  var head='<div class="entered-head"><span class="entered-check">'+icon("check")+'</span>'+
-    '<span class="entered-titles"><span class="entered-title">Entered</span>'+
-    '<span class="entered-sub" style="display:block;">Passes scanned at the gate — newest first</span></span>';
+/* Search on the Entered tab covers name, registration code, institution and city. */
+function enteredVisibleRows(){
+  var rows=(enteredData&&enteredData.rows)||[];
+  var q=norm(state.search);
+  if(!q) return rows;
+  return rows.filter(function(r){
+    return norm(r.name+" "+r.code+" "+r.institution+" "+r.city).indexOf(q)!==-1;
+  });
+}
+/* List markup for the Entered tab only (no card header — the tab itself is
+   "Entered" and its count is in the tab bar). */
+function enteredListHtml(){
   if(enteredData===null){
-    return '<div class="card entered-card">'+head+
-      '<span class="entered-count"><span class="ec-num num">—</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
-      '<div class="entered-empty">Loading entered list…</div></div>';
+    return '<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading entered list…</div><p>Fetching who has entered the hall.</p></div>';
   }
   if(enteredData==="error"){
-    return '<div class="card entered-card">'+head+
-      '<span class="entered-count"><span class="ec-num num">—</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
-      '<div class="entered-empty">Could not load the entered list. Open the Students tab again to retry.</div></div>';
+    return '<div class="state-box"><div class="state-title">Could not load the entered list</div><p>Open the Students tab again to retry.</p></div>';
   }
   var rows=enteredData.rows||[];
   var count=enteredData.count||0;
-  var body;
   if(!rows.length){
-    body='<div class="entered-empty">No one has entered yet. When a pass is scanned at the gate, the person appears here.</div>';
-  } else {
-    body='<div class="entered-list">'+rows.map(function(r,idx){
-      return '<div class="entered-row">'+
-        '<span class="initials'+(idx%2?" teal":"")+'">'+esc(initials(r.name))+'</span>'+
-        '<span class="row-main">'+
-          '<span class="row-name">'+esc(r.name)+'</span>'+
-          '<span class="row-meta" style="display:block;">'+esc(r.category||"")+' · '+esc(r.institution||"")+'</span>'+
-          '<span class="row-code mono" style="display:block;">'+esc(r.code||"")+'</span>'+
-        '</span>'+
-        '<span class="entered-side"><span class="pill approved">Entered</span>'+
-        '<span class="entered-time num">'+esc(fmtTimeOnly(r.used_at))+'</span>'+
-        '<span class="entered-date">'+esc(fmtDateOnly(r.used_at))+'</span></span>'+
-      '</div>';
-    }).join("")+'</div>';
-    if(count>rows.length){
-      body+='<div class="entered-empty">Showing the latest '+rows.length+' of '+count+' entered.</div>';
-    }
+    return '<div class="state-box"><div class="state-title">No one has entered yet</div><p>When a pass is scanned at the gate, the person appears here.</p></div>';
   }
-  return '<div class="card entered-card">'+head+
-    '<span class="entered-count"><span class="ec-num num">'+count+'</span><span class="ec-label" style="display:block;">in the hall</span></span></div>'+
-    body+'</div>';
+  var list=enteredVisibleRows();
+  if(!list.length){
+    return '<div class="state-box"><div class="state-title">No results found</div><p>No entered person matches your search.</p><button class="btn btn-outline btn-sm" id="btnResetSearch" type="button">Clear search &amp; filters</button></div>';
+  }
+  var searchNote = state.search
+    ? '<p class="hint" style="margin:0 0 8px;">Searching the '+rows.length+' entered '+(rows.length===1?"person":"people")+'.</p>'
+    : "";
+  var body='<div class="entered-list">'+list.map(function(r,idx){
+    return '<div class="entered-row">'+
+      '<span class="initials'+(idx%2?" teal":"")+'">'+esc(initials(r.name))+'</span>'+
+      '<span class="row-main">'+
+        '<span class="row-name">'+esc(r.name)+'</span>'+
+        '<span class="row-meta" style="display:block;">'+esc(r.category||"")+' · '+esc(r.institution||"")+'</span>'+
+        '<span class="row-code mono" style="display:block;">'+esc(r.code||"")+'</span>'+
+      '</span>'+
+      '<span class="entered-side"><span class="pill approved">Entered</span>'+
+      '<span class="entered-time num">'+esc(fmtTimeOnly(r.used_at))+'</span>'+
+      '<span class="entered-date">'+esc(fmtDateOnly(r.used_at))+'</span></span>'+
+    '</div>';
+  }).join("")+'</div>';
+  if(count>rows.length){
+    body+='<div class="entered-empty">Showing the latest '+rows.length+' of '+count+' entered.</div>';
+  }
+  return searchNote+body;
 }
 
 /* ---------------- Students ---------------- */
-function chipCounts(){
-  return {all:totalCount(),pending:counts.pending.n,approved:counts.approved.n,rejected:counts.rejected.n};
+function tabCounts(){
+  return {all:totalCount(),pending:counts.pending.n,approved:counts.approved.n,rejected:counts.rejected.n,
+    entered:(enteredData&&enteredData!=="error")?(enteredData.count||0):"\u2014"};
 }
 function renderStudents(withLoading){
   var main=el("mainArea");
   if(!main) return;
-  var c=chipCounts();
-  var chips=[
+  var c=tabCounts();
+  var tabs=[
     {key:"all",label:"All"},
     {key:"pending",label:"Pending"},
     {key:"approved",label:"Approved"},
-    {key:"rejected",label:"Rejected"}
-  ].map(function(ch){
-    return '<button type="button" class="chip'+(state.filter===ch.key?" active":"")+'" data-filter="'+ch.key+'">'+ch.label+'<span class="chip-count num">'+c[ch.key]+'</span></button>';
+    {key:"rejected",label:"Rejected"},
+    {key:"entered",label:"Entered"}
+  ].map(function(t){
+    return '<button type="button" class="stab'+(state.filter===t.key?" active":"")+'" data-tab="'+t.key+'"><span class="stab-label">'+t.label+'</span><span class="stab-count num">'+c[t.key]+'</span></button>';
   }).join("");
   main.innerHTML =
     '<h2 class="section-title">Students</h2>'+
     '<div class="gold-rule"></div>'+
     countersHtml()+
-    enteredHtml()+
     '<div class="search-wrap">'+icon("search")+
       '<input class="search-input" id="searchInput" type="search" inputmode="search" placeholder="Search name, code or mobile" value="'+esc(state.search)+'" aria-label="Search students" />'+
       (state.search?'<button class="search-clear" id="searchClear" type="button" aria-label="Clear search">'+icon("x")+'</button>':"")+
     '</div>'+
-    '<div class="filter-row" role="group" aria-label="Status filters">'+chips+'</div>'+
+    '<div class="tab-bar" role="group" aria-label="Student lists">'+tabs+'</div>'+
     '<div id="listArea">'+(withLoading?'<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading students…</div><p>Fetching the registration list.</p></div>':"")+'</div>';
-  var chipsEls=main.querySelectorAll(".chip");
-  for(var i=0;i<chipsEls.length;i++){
-    chipsEls[i].addEventListener("click",function(){
-      state.filter=this.getAttribute("data-filter");
+  var tabEls=main.querySelectorAll(".stab");
+  for(var i=0;i<tabEls.length;i++){
+    tabEls[i].addEventListener("click",function(){
+      state.filter=this.getAttribute("data-tab");
       state.search="";
       renderStudents(false);
-      if(!rowCaches[state.filter==='all'?'pending':state.filter].loaded && state.filter!=='all'){
+      if(state.filter==='entered'){
+        if(enteredData===null||enteredData==="error") reloadCurrentFilter();
+      } else if(!rowCaches[state.filter==='all'?'pending':state.filter].loaded && state.filter!=='all'){
         reloadCurrentFilter();
       } else if(state.filter==='all' && (!rowCaches.pending.loaded||!rowCaches.approved.loaded||!rowCaches.rejected.loaded)){
         reloadCurrentFilter();
@@ -1047,6 +1053,14 @@ async function reloadCurrentFilter(){
 function renderListOnly(){
   var area=el("listArea");
   if(!area) return;
+  if(state.filter==='entered'){
+    area.innerHTML=enteredListHtml();
+    var rs=el("btnResetSearch");
+    if(rs) rs.addEventListener("click",function(){
+      state.search=""; state.filter="all"; renderStudents(false);
+    });
+    return;
+  }
   var loaded=loadedRows().length;
   var list=visibleRows();
   if(!rowCaches.pending.loaded && !rowCaches.approved.loaded && !rowCaches.rejected.loaded){

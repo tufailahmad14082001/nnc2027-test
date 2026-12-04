@@ -363,7 +363,7 @@ ok(stF.status === 200 && stFd.category === 'Intern' && stFd.institution === 'AKU
 const read = p => fs.readFileSync(root + p, 'utf8');
 for (const p of ['public/admin.html', 'public/demo/admin.html']) {
   const h = read(p);
-  ok(!h.includes('acc-head') && !h.includes('acc-body') && h.includes('class="modal"') && h.includes('openModal') && h.includes('card srow') && h.includes('statline') && h.includes('tab-graphs') && h.includes('loadStats') && h.includes('whoami') && h.includes('View only') && h.includes('/api/admin/login'), 'admin markup ' + p);
+  ok(!h.includes('acc-head') && !h.includes('acc-body') && h.includes('dc-card') && h.includes('openDetail') && h.includes('student-row') && h.includes('total-card') && h.includes('renderGraphs') && h.includes('loadStats') && h.includes('Logged in as') && h.includes('View-only') && h.includes('/api/admin/login'), 'admin markup ' + p);
 }
 for (const p of ['public/scan.html', 'public/demo/scan.html']) {
   const h = read(p);
@@ -463,19 +463,21 @@ every(privs, 'CNIC number — required.', 'privacy says CNIC required');
 none(privs, 'CNIC number — optional', 'privacy no longer says CNIC optional');
 
 // Fix 3 — student card small, modal instead of accordion
-every(admins, 'class="modal"', 'modal markup exists in admin page');
-every(admins, 'modal-body', 'modal body exists in admin page');
-every(admins, 'openModal', 'openModal used in admin page');
-every(admins, 'card srow', 'compact one-line row class in admin page');
+// Redesign (2026-12-04) replaced the modal with the dedicated detail card.
+every(admins, 'dc-card', 'detail card markup exists in admin page');
+every(admins, 'detailRoot', 'detail root exists in admin page');
+every(admins, 'openDetail', 'openDetail used in admin page');
+every(admins, 'student-row', 'compact one-line row class in admin page');
 none(admins, 'acc-body', 'acc-body expansion gone from admin HTML');
 none(admins, 'acc-head', 'acc-head gone from admin HTML');
 none(admins, "class='acc", 'acc class gone from admin JS');
 csss.forEach((c, i) => { ok(!c.includes('.acc-body') && !c.includes('.acc-head'), 'accordion CSS removed [' + i + ']'); ok(c.includes('.modal'), 'modal CSS present [' + i + ']'); });
 
 // Fix 4 — compact counter
-every(admins, 'statline', 'compact counter statline in admin page');
-['st-appr', 'st-appr-rs', 'st-pend', 'st-pend-rs', 'st-rej', 'st-rej-rs'].forEach(id =>
-  admins.forEach((a, i) => ok(a.includes('id="' + id + '"'), 'counter id ' + id + ' kept [' + i + ']')));
+// Redesign (2026-12-04) replaced the statline counter with the dark total card.
+every(admins, 'total-card', 'dark total card in admin page');
+['tc-total', 'tc-bar', 'tc-legend', 'tc-today-amt'].forEach(cls =>
+  admins.forEach((a, i) => ok(a.includes(cls), 'counter class ' + cls + ' kept [' + i + ']')));
 none(admins, '<div class="stat ', 'old big .stat cards gone from admin HTML');
 none(admins, 'class="stat ok"', 'old stat ok card gone from admin HTML');
 csss.forEach((c, i) => { ok(!c.includes('.stat{') && !c.includes('.stat b{'), 'old big .stat CSS gone [' + i + ']'); ok(c.includes('.stats{'), 'slim .stats CSS present [' + i + ']'); });
@@ -503,5 +505,20 @@ every(scanPages, 'Type the pass code', 'scan manual label in scan page');
 every(scanPages, 'Enter the pass code from the pass, e.g. ABCDEFGHJKLMNPQRSTUVWXYZ', 'raw-token hint in scan page');
 none(scanPages, 'Code expired', 'Code expired text gone from scan page');
 none(scanPages, ':AB12CD34', 'CODE:ENTRY example gone from scan page');
+
+// Option A — 5 tabs on the Students page (All, Pending, Approved, Rejected, Entered)
+// Tabs are rendered by JS, so assert the tab definitions + the data-tab template.
+['{key:"all",label:"All"}', '{key:"pending",label:"Pending"}', '{key:"approved",label:"Approved"}', '{key:"rejected",label:"Rejected"}', '{key:"entered",label:"Entered"}'].forEach(s =>
+  every(admins, s, 'tab ' + s + ' in admin page'));
+every(admins, 'data-tab="\'+t.key+\'"', 'tab data-tab template in admin page');
+every(admins, 'getAttribute("data-tab")', 'tab click handler in admin page');
+every(admins, 'class="tab-bar"', 'tab bar in admin page');
+every(admins, 'enteredListHtml', 'entered list renderer in admin page');
+every(admins, "/api/admin/entered", 'entered endpoint wired in admin page');
+none(admins, 'enteredHtml()', 'pinned Entered section call gone from admin page');
+none(admins, 'entered-card', 'pinned Entered card markup gone from admin page');
+none(admins, 'class="chip', 'filter chips gone from admin page');
+none(admins, 'class="filter-row"', 'filter-row gone from admin page');
+none(admins, 'chipCounts', 'chipCounts gone from admin page');
 
 console.log(`passed ${pass}, failed ${fail}`);
