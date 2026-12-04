@@ -1,214 +1,1654 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><title>Finance dashboard</title><link rel="stylesheet" href="/app.css"></head><body><main class="dash">
-<h1>Finance dashboard</h1>
-<p class="sub">National Nurses Convention 2027 · Test system</p>
-<div id="login"><label for="key">Admin key / personal key</label><input id="key" type="password"><button id="in">Open</button><p class="hint">Use your own personal key, or the shared admin key.</p><p class="key-hint">Example: NNC27-TEST-ADMIN-XXXXXXXXXXXXXXXX</p></div>
-<div id="app" hidden>
-<div class="stats"><span class="statline">Approved <b id="st-appr">–</b> <small id="st-appr-rs"></small></span><span class="statsep" aria-hidden="true">|</span><span class="statline">Pending <b id="st-pend">–</b> <small id="st-pend-rs"></small></span><span class="statsep" aria-hidden="true">|</span><span class="statline">Rejected <b id="st-rej">–</b> <small id="st-rej-rs"></small></span></div>
-<div class="whoami" id="whoami" hidden>Logged in as <b id="whoami-name"></b> <span class="pill ok" id="whoami-role"></span></div>
-<div class="tabs" id="maintabs"><button data-t="students" class="on">Students</button><button data-t="statement">Statement</button><button data-t="backup">Backup</button><button data-t="graphs">Graphs</button></div>
-<div id="tab-students">
-<div class="tabs" id="statustabs"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="rejected">Rejected</button></div>
-<input id="find" type="search" placeholder="Find by transaction ID">
-<button id="findbtn" class="sec">Find</button>
-<div id="list"></div>
-<button id="more" class="sec" hidden>Load more</button></div>
-<div id="tab-statement" hidden>
-<div class="steps"><span data-n="1" class="on">Choose source</span><span data-n="2">Copy from app</span><span data-n="3">Paste &amp; match</span></div>
-<div class="srcs">
-<button type="button" class="src on" data-src="easypaisa"><b>Easypaisa</b><small>App receipt</small></button>
-<button type="button" class="src" data-src="jazzcash"><b>JazzCash</b><small>App receipt</small></button>
-<button type="button" class="src" data-src="bank"><b>Bank</b><small>CSV file</small></button></div>
-<div id="srcinfo"></div>
-<textarea id="csv" rows="5" placeholder="Paste statement here"></textarea>
-<input id="file" type="file" accept=".csv,.txt,.pdf" style="margin-top:8px">
-<pre id="pdfprev" class="example" hidden></pre>
-<button id="imp">Preview matches</button><div id="impout"></div>
-<div id="preview" hidden>
-<div id="prevtable"></div>
-<div id="confirmbox">
-<input id="reason" type="text" placeholder="Reason for approval (required)" style="margin-top:1em">
-<button id="confirm" class="ok">Confirm selected approvals</button>
-<div id="confirmout"></div>
-</div></div></div>
-<div id="tab-backup" hidden>
-<h2>Backup</h2>
-<p class="hint">Download the full list of every registration — pending, approved and rejected — as a CSV file you can open in Excel. Keep a copy off this system.</p>
-<button id="export">Download backup (CSV)</button><div id="exportout"></div></div>
-<div id="tab-graphs" hidden>
-<h2>Graphs</h2>
-<p class="hint">How many students registered and paid, and when. Amounts are approved fees only.</p>
-<div id="graphs"></div></div></div>
-<div id="modal" class="modal" hidden><div class="modal-box" role="dialog" aria-modal="true"><button id="modal-x" class="modal-x" type="button" aria-label="Close">×</button><div id="modal-body"></div><button id="modal-close" class="sec" type="button">Close</button></div></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="data:," />
+<title>Finance dashboard</title>
+<style>
+
+  :root{
+    --navy:#17416B;
+    --navy-deep:#102F4E;
+    --teal:#0F766E;
+    --teal-dark:#0B5A54;
+    --gold:#D6B66D;
+    --gold-ink:#7A5E14;
+    --gold-bg:#FBF3DC;
+    --bg:#F7F9FA;
+    --card:#FFFFFF;
+    --ink:#17293C;
+    --muted:#5C6E7E;
+    --faint:#8496A6;
+    --border:#E1E8EE;
+    --red:#B3261E;
+    --red-bg:#FCEBEA;
+    --teal-bg:#E3F2F0;
+    --navy-bg:#E8EFF5;
+    --shadow:0 1px 2px rgba(16,47,78,.05),0 4px 14px rgba(16,47,78,.05);
+    --radius:14px;
+    --nav-h:64px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0D161F;
+      --card:#16232F;
+      --ink:#E9F0F5;
+      --muted:#A3B4C2;
+      --faint:#7E93A5;
+      --border:#26394A;
+      --navy-bg:#1D3448;
+      --teal-bg:#123B37;
+      --red-bg:#3D1D1B;
+      --gold-bg:#38300F;
+      --gold-ink:#E4C87E;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    font-size:15px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,[role="button"],select,input,textarea{font-family:inherit;}
+  button{min-height:44px;cursor:pointer;}
+  img{max-width:100%;}
+  .num{font-variant-numeric:tabular-nums;}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.1px;word-break:break-all;}
+  .hidden{display:none !important;}
+
+  .column{max-width:540px;margin:0 auto;min-height:100dvh;position:relative;background:var(--bg);}
+  @media (min-width:560px){
+    .column{border-left:1px solid var(--border);border-right:1px solid var(--border);}
+  }
+
+  /* ---------- Header ---------- */
+  .app-header{
+    position:sticky;top:0;z-index:30;
+    background:var(--card);border-bottom:1px solid var(--border);
+  }
+  .header-row{display:flex;align-items:center;gap:10px;padding:10px 14px;}
+  .header-logo{width:38px;height:38px;border-radius:9px;object-fit:cover;flex:0 0 auto;border:1px solid var(--border);}
+  .header-titles{min-width:0;flex:1;}
+  .header-title{font-size:14.5px;font-weight:700;color:var(--navy);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  @media (prefers-color-scheme: dark){.header-title{color:#DCE9F4;}}
+  .header-sub{font-size:11.5px;color:var(--muted);line-height:1.25;}
+  .avatar-btn{
+    width:44px;height:44px;border-radius:50%;border:1px solid var(--border);
+    background:var(--navy);color:#fff;font-weight:700;font-size:14px;
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;
+  }
+
+  /* ---------- Main / sections ---------- */
+  main{padding:14px 14px calc(var(--nav-h) + 30px);}
+  .section-title{font-size:19px;font-weight:800;color:var(--navy);margin:2px 0 2px;letter-spacing:-.2px;}
+  @media (prefers-color-scheme: dark){.section-title{color:#DCE9F4;}}
+  .section-sub{font-size:13px;color:var(--muted);margin:0 0 12px;}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);}
+
+  /* ---------- Counters (dark total card) ---------- */
+  .total-card{
+    background:linear-gradient(135deg,#0C2740 0%,#17416B 100%);
+    border-radius:16px;padding:14px 16px;margin-bottom:14px;color:#fff;
+    box-shadow:0 6px 18px rgba(13,25,38,.25);
+    display:flex;gap:16px;align-items:flex-start;
+  }
+  .total-card .tc-left{flex:1 1 auto;min-width:0;}
+  .total-card .tc-right{flex:0 0 150px;display:flex;flex-direction:column;gap:9px;padding-top:2px;}
+  .total-card .tc-label{font-size:11px;font-weight:700;line-height:1.3;letter-spacing:1px;text-transform:uppercase;color:#9DB4C8;}
+  .total-card .tc-total{font-size:28px;font-weight:800;line-height:1.15;margin-top:2px;color:#fff;white-space:nowrap;}
+  .total-card .tc-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#0F766E;}
+  .total-card .tc-seg{display:block;height:100%;}
+  .total-card .tc-seg.approved{background:#2DD4BF;}
+  .total-card .tc-seg.pending{background:#D6B66D;}
+  .total-card .tc-seg.rejected{background:#EF4444;}
+  .total-card .tc-legend{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.3;color:#E8EFF5;}
+  .total-card .tc-legend .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;}
+  .total-card .tc-legend .dot.approved{background:#2DD4BF;}
+  .total-card .tc-legend .dot.pending{background:#D6B66D;}
+  .total-card .tc-legend .dot.rejected{background:#EF4444;}
+  .total-card .tc-legend b{font-weight:700;color:#fff;}
+  .total-card .tc-today-label{font-size:13px;color:#9DB4C8;font-weight:600;line-height:1.3;margin-top:6px;}
+  .total-card .tc-today-amt{display:flex;gap:8px;align-items:baseline;line-height:1.3;margin-top:2px;}
+  .total-card .tc-today-amt .amt{font-size:16px;font-weight:800;color:#4ADE80;}
+  .total-card .tc-today-amt .pct{font-size:15px;font-weight:800;color:#4ADE80;}
+  @media (max-width:360px){
+    .total-card{gap:12px;padding:14px;}
+    .total-card .tc-right{flex-basis:138px;}
+    .total-card .tc-total{font-size:26px;}
+  }
+
+  /* ---------- Search & filters ---------- */
+  .search-wrap{position:relative;margin-bottom:10px;}
+  .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none;}
+  .search-input{
+    width:100%;height:48px;border:1px solid var(--border);border-radius:12px;
+    background:var(--card);color:var(--ink);font-size:15px;padding:0 40px 0 40px;outline:none;
+  }
+  .search-input:focus{border-color:var(--navy);box-shadow:0 0 0 3px var(--navy-bg);}
+  .search-clear{
+    position:absolute;right:4px;top:50%;transform:translateY(-50%);
+    width:40px;height:40px;min-height:40px;border:none;background:transparent;color:var(--muted);
+    display:flex;align-items:center;justify-content:center;border-radius:50%;
+  }
+  .filter-row{display:flex;flex-wrap:nowrap;gap:5px;margin-bottom:12px;}
+  .chip{
+    min-height:36px;padding:0 8px;border-radius:999px;border:1px solid var(--border);
+    background:var(--card);color:var(--muted);font-size:12px;font-weight:600;
+    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  }
+  .chip .chip-count{font-size:11px;background:var(--navy-bg);color:var(--navy);border-radius:999px;padding:1px 6px;font-weight:700;}
+  @media (max-width:360px){
+    /* Narrow phones: tighten the chips slightly so all four still fit on one line */
+    .filter-row{gap:4px;}
+    .chip{padding:0 6px;}
+    .chip .chip-count{padding:1px 5px;}
+  }
+  @media (prefers-color-scheme: dark){.chip .chip-count{color:#CFE0EE;}}
+  .chip.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .chip.active .chip-count{background:rgba(255,255,255,.22);color:#fff;}
+
+  /* ---------- Student rows ---------- */
+  .student-list{display:flex;flex-direction:column;gap:8px;}
+  .student-row{
+    display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:11px 12px;box-shadow:var(--shadow);min-height:68px;
+  }
+  .student-row:active{transform:scale(.995);}
+  .initials{
+    width:42px;height:42px;border-radius:50%;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:14px;background:var(--navy-bg);color:var(--navy);
+  }
+  .initials.teal{background:var(--teal-bg);color:var(--teal-dark);}
+  @media (prefers-color-scheme: dark){.initials{color:#CFE0EE;}.initials.teal{color:#7FD1C8;}}
+  .row-main{flex:1;min-width:0;}
+  .row-name{font-size:15px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row-meta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row-txn{font-size:11.5px;color:var(--faint);}
+  .row-side{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+  .row-fee{font-size:14.5px;font-weight:800;color:var(--navy);}
+  @media (prefers-color-scheme: dark){.row-fee{color:#DCE9F4;}}
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.2px;}
+  .pill.approved{background:var(--teal-bg);color:var(--teal-dark);}
+  .pill.pending{background:var(--gold-bg);color:var(--gold-ink);}
+  .pill.rejected{background:var(--red-bg);color:var(--red);}
+  @media (prefers-color-scheme: dark){.pill.approved{color:#7FD1C8;}.pill.rejected{color:#F2A49F;}}
+  .pill.neutral{background:var(--navy-bg);color:var(--navy);}
+  @media (prefers-color-scheme: dark){.pill.neutral{color:#CFE0EE;}}
+
+  .load-more{
+    width:100%;margin-top:12px;height:48px;border-radius:12px;
+    border:1px solid var(--navy);background:var(--card);color:var(--navy);
+    font-size:14.5px;font-weight:700;
+  }
+  .list-end{text-align:center;color:var(--faint);font-size:12.5px;margin:14px 0 2px;}
+
+  .state-box{
+    text-align:center;padding:30px 18px;color:var(--muted);
+    background:var(--card);border:1px dashed var(--border);border-radius:var(--radius);
+  }
+  .state-box .state-title{font-size:15.5px;font-weight:700;color:var(--ink);margin:8px 0 4px;}
+  .state-box p{font-size:13.5px;margin:0 0 12px;}
+  .spinner{
+    width:30px;height:30px;border-radius:50%;margin:0 auto;
+    border:3px solid var(--navy-bg);border-top-color:var(--navy);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){.spinner{animation:none;}.student-row:active{transform:none;}}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    min-height:48px;padding:0 18px;border-radius:12px;border:1px solid transparent;
+    font-size:15px;font-weight:700;text-decoration:none;
+  }
+  .btn-navy{background:var(--navy);color:#fff;}
+  .btn-teal{background:var(--teal);color:#fff;}
+  .btn-red{background:var(--red);color:#fff;}
+  .btn-outline{background:var(--card);border-color:var(--border);color:var(--ink);}
+  .btn-outline-red{background:var(--card);border-color:var(--red);color:var(--red);}
+  .btn-gold{background:var(--gold);color:#3D2F05;}
+  .btn-block{width:100%;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-sm{min-height:42px;font-size:13.5px;padding:0 14px;border-radius:10px;}
+
+  /* ---------- Forms ---------- */
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--ink);}
+  .field .hint{font-size:12.5px;color:var(--muted);font-weight:400;margin-top:2px;}
+  .input,.textarea,.select{
+    width:100%;border:1px solid var(--border);border-radius:12px;background:var(--card);
+    color:var(--ink);font-size:15px;padding:12px;outline:none;
+  }
+  .input{height:50px;}
+  .textarea{min-height:120px;resize:vertical;line-height:1.5;}
+  .input:focus,.textarea:focus,.select:focus{border-color:var(--navy);box-shadow:0 0 0 3px var(--navy-bg);}
+  .field-error{color:var(--red);font-size:13px;font-weight:600;margin-top:6px;display:none;}
+  .field-error.show{display:block;}
+  .input.invalid,.textarea.invalid{border-color:var(--red);}
+
+  .segmented{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--navy-bg);padding:5px;border-radius:12px;margin-bottom:14px;}
+  .segmented button{
+    min-height:44px;border:none;border-radius:9px;background:transparent;color:var(--muted);
+    font-size:14px;font-weight:700;
+  }
+  .segmented button.active{background:var(--card);color:var(--navy);box-shadow:var(--shadow);}
+  @media (prefers-color-scheme: dark){.segmented button.active{color:#DCE9F4;}}
+
+  /* ---------- Login ---------- */
+  .login-wrap{padding:26px 20px 40px;}
+  .login-logo{width:84px;height:84px;border-radius:20px;object-fit:cover;border:1px solid var(--border);box-shadow:var(--shadow);}
+  .login-title{font-size:22px;font-weight:800;color:var(--navy);margin:16px 0 4px;letter-spacing:-.3px;line-height:1.2;}
+  @media (prefers-color-scheme: dark){.login-title{color:#DCE9F4;}}
+  .login-sub{font-size:14px;color:var(--muted);margin:0 0 20px;}
+  .login-card{padding:18px;}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:16px 0;}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border);}
+  .role-note{font-size:12.5px;color:var(--muted);text-align:center;margin-top:10px;}
+
+  /* ---------- Detail card (student) ---------- */
+  .dc-overlay{
+    position:fixed;inset:0;z-index:50;background:rgba(13,25,38,.55);
+    display:flex;align-items:center;justify-content:center;padding:14px;
+  }
+  .dc-card{
+    position:relative;
+    background:var(--card);color:var(--ink);width:100%;max-width:480px;
+    max-height:calc(100dvh - 28px);overflow-y:auto;
+    border-radius:20px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow:0 18px 50px rgba(13,25,38,.35);
+  }
+  .dc-head{display:flex;align-items:flex-start;gap:12px;padding-top:28px;}
+  .dc-avatar{
+    width:56px;height:56px;border-radius:50%;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:19px;background:var(--navy);color:#fff;
+  }
+  .dc-head-main{flex:1;min-width:0;padding-top:2px;}
+  .dc-name{font-size:17px;font-weight:800;line-height:1.25;display:block;word-break:normal;overflow-wrap:normal;}
+  .dc-meta{font-size:13.5px;color:var(--muted);margin-top:1px;display:block;word-break:normal;overflow-wrap:normal;}
+  .dc-pill-wrap{flex:0 0 auto;padding-top:2px;}
+  .dc-close{
+    position:absolute;top:8px;right:8px;
+    width:32px;height:32px;min-height:32px;border:none;background:transparent;color:var(--ink);
+    display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;flex:0 0 auto;
+  }
+  .dc-close svg{width:18px;height:18px;}
+  .dc-pill-wrap .pill{font-size:12px;padding:4px 10px;white-space:nowrap;}
+  .dc-pill-wrap .pill svg{width:13px;height:13px;}
+  .dc-divider{height:1px;background:var(--border);margin:12px 0;}
+  .dc-grid{display:flex;flex-direction:column;}
+  .dc-field{display:flex;align-items:flex-start;padding:5px 0;font-size:13px;line-height:1.45;min-width:0;}
+  .dc-field .dc-label{flex:0 0 112px;display:flex;align-items:center;gap:7px;min-width:0;color:var(--muted);font-weight:600;white-space:nowrap;}
+  .dc-field .dc-label svg{width:15px;height:15px;flex:0 0 auto;color:var(--navy);}
+  @media (prefers-color-scheme: dark){.dc-field .dc-label svg{color:#CFE0EE;}}
+  .dc-field .dc-v{flex:1;min-width:0;font-weight:600;word-break:normal;overflow-wrap:normal;white-space:normal;}
+  .dc-txn{
+    display:flex;gap:8px;align-items:flex-start;background:var(--navy-bg);
+    border-radius:12px;padding:11px 12px;margin-top:10px;
+  }
+  .dc-txn>svg{width:18px;height:18px;flex:0 0 auto;color:var(--navy);margin-top:2px;}
+  @media (prefers-color-scheme: dark){.dc-txn>svg{color:#CFE0EE;}}
+  .dc-txn-line{display:flex;align-items:baseline;font-size:13px;line-height:1.5;min-width:0;}
+  .dc-txn-sep{flex:0 0 auto;}
+  .dc-match{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;margin-top:2px;}
+  .dc-check{
+    width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  }
+  .dc-check svg{width:12px;height:12px;}
+  .dc-decided{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5;word-break:normal;overflow-wrap:normal;}
+  .dc-actions{display:flex;gap:10px;margin-top:14px;}
+  .dc-actions .btn{flex:1;}
+  .readonly-note{
+    display:flex;gap:8px;align-items:flex-start;background:var(--navy-bg);color:var(--navy);
+    border-radius:12px;padding:11px 13px;font-size:13px;font-weight:600;margin-bottom:12px;
+  }
+  @media (prefers-color-scheme: dark){.readonly-note{color:#CFE0EE;}}
+
+  /* ---------- Statement ---------- */
+  .match-card{padding:13px 14px;margin-bottom:10px;}
+  .match-head{display:flex;align-items:flex-start;gap:10px;}
+  .match-check{flex:0 0 auto;padding:6px;margin:-6px 0 0 -6px;}
+  .match-check input{width:24px;height:24px;accent-color:var(--teal);}
+  .match-name{font-size:15px;font-weight:700;flex:1;min-width:0;}
+  .match-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:9px;font-size:13px;}
+  .match-grid .mg-k{color:var(--muted);font-weight:600;}
+  .match-grid .mg-v{font-weight:700;text-align:right;}
+  .warn-line{
+    display:flex;gap:7px;align-items:flex-start;margin-top:9px;font-size:12.5px;font-weight:600;
+    background:var(--gold-bg);color:var(--gold-ink);border-radius:9px;padding:8px 10px;
+  }
+  .warn-line.red{background:var(--red-bg);color:var(--red);}
+  .warn-line.green{background:var(--teal-bg);color:var(--teal-dark);}
+  @media (prefers-color-scheme: dark){.warn-line.green{color:#7FD1C8;}.warn-line.red{color:#F2A49F;}}
+  .summary-bar{
+    display:flex;align-items:center;gap:12px;padding:13px 14px;margin:14px 0;
+    background:var(--navy);color:#fff;border-radius:var(--radius);
+  }
+  .summary-bar .sb-num{font-size:20px;font-weight:800;}
+  .summary-bar .sb-label{font-size:12px;opacity:.85;}
+  .summary-bar .btn{margin-left:auto;flex:0 0 auto;}
+  .unmatched-list{font-size:13px;color:var(--muted);}
+  .unmatched-list li{margin-bottom:4px;}
+
+  /* ---------- Backup ---------- */
+  .backup-hero{padding:18px;text-align:left;margin-bottom:12px;}
+  .backup-hero .big-num{font-size:30px;font-weight:800;color:var(--navy);line-height:1.1;}
+  @media (prefers-color-scheme: dark){.backup-hero .big-num{color:#DCE9F4;}}
+  .success-box{
+    display:flex;gap:9px;align-items:flex-start;background:var(--teal-bg);color:var(--teal-dark);
+    border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:600;margin-top:12px;
+  }
+  @media (prefers-color-scheme: dark){.success-box{color:#7FD1C8;}}
+  .info-box{
+    display:flex;gap:9px;align-items:flex-start;background:var(--navy-bg);color:var(--navy);
+    border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:500;margin-top:12px;
+  }
+  @media (prefers-color-scheme: dark){.info-box{color:#CFE0EE;}}
+
+  /* ---------- Graphs ---------- */
+  .metric-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;}
+  .metric{padding:12px;border-radius:var(--radius);}
+  .metric .m-label{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);}
+  .metric .m-num{font-size:21px;font-weight:800;color:var(--navy);line-height:1.2;margin-top:2px;}
+  @media (prefers-color-scheme: dark){.metric .m-num{color:#DCE9F4;}}
+  .metric .m-sub{font-size:11.5px;color:var(--faint);}
+  .metric.hero-metric{background:var(--navy);border-color:var(--navy);color:#fff;grid-column:1 / -1;display:flex;align-items:center;gap:14px;}
+  .metric.hero-metric .m-label{color:rgba(255,255,255,.8);}
+  .metric.hero-metric .m-num{color:#fff;font-size:27px;}
+  .metric.hero-metric .m-sub{color:rgba(255,255,255,.75);}
+  .period-pill{
+    display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--border);
+    border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;color:var(--navy);
+  }
+  @media (prefers-color-scheme: dark){.period-pill{color:#DCE9F4;}}
+  .chart-card{padding:14px;margin-bottom:12px;}
+  .chart-card h3{font-size:14.5px;font-weight:800;margin:0 0 2px;color:var(--ink);}
+  .chart-card .chart-sub{font-size:12.5px;color:var(--muted);margin:0 0 10px;}
+  .chart-toggle{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .chart-toggle button{
+    min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--border);
+    background:var(--card);color:var(--muted);font-size:12.5px;font-weight:700;
+  }
+  .chart-toggle button.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .chart-svg{width:100%;height:auto;display:block;}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px;}
+  .legend .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+  .bar-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+  .bar-row:last-child{border-bottom:none;}
+  .bar-row .br-label{flex:0 0 118px;font-size:13.5px;font-weight:600;min-width:0;}
+  .bar-row .br-track{flex:1;height:10px;background:var(--navy-bg);border-radius:99px;overflow:hidden;min-width:0;}
+  .bar-row .br-fill{height:100%;border-radius:99px;background:var(--navy);}
+  .bar-row .br-fill.teal{background:var(--teal);}
+  .bar-row .br-val{flex:0 0 auto;font-size:13px;font-weight:800;text-align:right;}
+  .bar-row .br-amt{display:block;font-size:11px;color:var(--faint);font-weight:600;}
+
+  /* ---------- Bottom nav ---------- */
+  .bottom-nav{
+    position:fixed;bottom:0;left:0;right:0;z-index:40;
+    max-width:540px;margin:0 auto;
+    background:var(--card);border-top:1px solid var(--border);
+    display:flex;padding-bottom:env(safe-area-inset-bottom);
+  }
+  .bottom-nav button{
+    flex:1;border:none;background:transparent;color:var(--faint);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-height:var(--nav-h);font-size:11px;font-weight:700;padding:6px 2px 8px;position:relative;
+  }
+  .bottom-nav button.active{color:var(--navy);}
+  @media (prefers-color-scheme: dark){.bottom-nav button.active{color:#DCE9F4;}}
+  .bottom-nav button.active::before{
+    content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:34px;height:3px;border-radius:0 0 4px 4px;background:var(--teal);
+  }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position:fixed;inset:0;z-index:80;background:rgba(13,25,38,.55);
+    display:flex;align-items:flex-end;justify-content:center;padding:0;
+  }
+  @media (min-width:560px){.modal-overlay{align-items:center;padding:20px;}}
+  .modal-card{
+    background:var(--card);color:var(--ink);width:100%;max-width:480px;max-height:92dvh;overflow-y:auto;
+    border-radius:18px 18px 0 0;padding:20px 18px calc(16px + env(safe-area-inset-bottom));
+  }
+  @media (min-width:560px){.modal-card{border-radius:18px;}}
+  .modal-card h2{font-size:17.5px;font-weight:800;margin:0 0 6px;color:var(--navy);}
+  @media (prefers-color-scheme: dark){.modal-card h2{color:#DCE9F4;}}
+  .modal-card .modal-sub{font-size:13.5px;color:var(--muted);margin:0 0 14px;}
+  .modal-actions{display:flex;gap:10px;margin-top:16px;}
+  .modal-actions .btn{flex:1;}
+  .modal-student-line{
+    display:flex;align-items:center;gap:10px;background:var(--navy-bg);border-radius:12px;padding:10px 12px;margin-bottom:14px;
+  }
+  .modal-student-line .initials{width:36px;height:36px;font-size:12.5px;background:var(--card);}
+  .modal-student-line .ms-name{font-weight:700;font-size:14.5px;}
+  .modal-student-line .ms-meta{font-size:12px;color:var(--muted);}
+
+  /* ---------- Profile sheet ---------- */
+  .profile-head{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
+  .profile-head .initials{width:50px;height:50px;font-size:16px;}
+  .role-badge{display:inline-flex;font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--teal-bg);color:var(--teal-dark);}
+  .role-badge.viewer{background:var(--gold-bg);color:var(--gold-ink);}
+  @media (prefers-color-scheme: dark){.role-badge{color:#7FD1C8;}}
+  .menu-item{
+    display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:none;
+    border-bottom:1px solid var(--border);padding:14px 2px;font-size:15px;font-weight:600;color:var(--ink);min-height:52px;
+  }
+  .menu-item:last-of-type{border-bottom:none;}
+  .menu-item.danger{color:var(--red);}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(var(--nav-h) + 18px);
+    z-index:100;background:var(--navy-deep);color:#fff;font-size:14px;font-weight:600;
+    padding:12px 18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:92vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .toast.error{background:var(--red);}
+
+  .gold-rule{height:3px;background:var(--gold);border-radius:99px;width:44px;margin:10px 0 14px;}
+
+/* ---------- Wiring additions (not in the preview) ---------- */
+.hint{font-size:12.5px;color:var(--muted);}
+.error-box{display:flex;gap:9px;align-items:flex-start;background:var(--red-bg);color:var(--red);border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:600;margin-top:12px;}
+@media (prefers-color-scheme: dark){.error-box{color:#F2A49F;}}
+.pdfprev{background:var(--navy-bg);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:var(--ink);margin:10px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.srctitle{font-size:14.5px;font-weight:800;color:var(--navy);margin:0 0 8px;}
+@media (prefers-color-scheme: dark){.srctitle{color:#DCE9F4;}}
+.howto{margin:0 0 12px;padding-left:20px;font-size:13.5px;color:var(--muted);}
+.howto li{margin-bottom:4px;}
+.receipt{background:var(--navy-bg);border:1px solid var(--border);border-radius:12px;padding:6px 12px;margin-bottom:14px;}
+.rrow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px;}
+.rrow:last-child{border-bottom:none;}
+.rrow span{color:var(--muted);}
+
+</style>
+</head>
+<body>
+<div id="appRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-const $=s=>document.querySelector(s);let key=sessionStorage.getItem('k')||'',token=sessionStorage.getItem('t')||'',st='pending',role='admin',who='';
-const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
-// Session mode (personal key) sends x-session; legacy shared-key mode sends x-admin-key.
-function authHeaders(){return token?{'x-session':token}:{'x-admin-key':key}}
-async function api(p,o={}){const r=await fetch(p,{...o,headers:{'content-type':'application/json',...authHeaders()}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
-const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-let rowsCache=[];
-function field(label,val,wide){const d=el('div',null,'field'+(wide?' wide':''));d.append(el('span',label),el('b',val));return d}
-function initials(name){return String(name||'?').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}
-// Compact one-line row: tapping it opens a modal with the full details
-// and the Approve/Reject buttons. No accordion expansion on the card.
-function cardEl(r){const c=el('div',null,'card srow');c.setAttribute('role','button');c.tabIndex=0;
- c.append(el('div',initials(r.name),'avatar'));
- const w=el('div',null,'who');w.append(el('b',r.name),el('small',(r.category||'')+' · '+(r.city||'')));c.append(w);
- c.append(el('b','Rs '+r.fee,'row-fee'));
- c.append(el('span',st==='pending'?'Pending':st==='approved'?'Approved':'Rejected','pill '+(st==='pending'?'warn':st==='approved'?'ok':'bad')));
- c.append(el('span','›','row-chev'));
- const open=()=>openModal(r);
- c.onclick=open;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
- return c}
-function openModal(r){const B=$('#modal-body');B.textContent='';
- const g=el('div',null,'fields');
- g.append(field('Category',r.category||''),field('Institution',r.institution||'',true),field('Mobile',r.mobile),field('Email',r.email||''),field('Province',r.province||''),field('Gender',r.gender||''),field('Payment method',r.method||''),field('Transaction ID',r.txn_id,true),field('Registration code',r.code+(r.used_at?' · ENTERED':''),true),field('Fee','Rs '+r.fee+' ('+r.period+')'));
- if(r.cnic)g.append(field('CNIC',r.cnic,true));
- if(r.decided_by)g.append(field('Decided by',r.decided_by));
- B.append(g);
- if(r.matched_line)B.append(field('Matched',r.matched_line,true));
- if(st==='rejected'&&r.note)B.append(field('Rejection reason',r.note,true));
- if(role!=='viewer'){const row=el('div',null,'row');
-  if(st!=='approved'){const a=el('button','Approve','ok');a.onclick=()=>{closeModal();act(r.id,'approve')};row.append(a)}
-  if(st!=='rejected'&&!r.used_at){const x=el('button','Reject','bad');x.onclick=()=>{closeModal();act(r.id,'reject')};row.append(x)}
-  B.append(row)}
- $('#modal').hidden=false}
-function closeModal(){$('#modal').hidden=true}
-$('#modal-x').onclick=closeModal;$('#modal-close').onclick=closeModal;
-$('#modal').addEventListener('click',e=>{if(e.target===$('#modal'))closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
-let nextCursor=null;
-function showRows(rows,append){const L=$('#list');if(!append)L.textContent='';if(!rows.length&&!append)L.append(el('p','Nothing here.','hint'));rows.forEach(r=>L.append(cardEl(r)))}
-async function load(cursor){closeModal();try{const d=await api('/api/admin/list?status='+st+(cursor?'&cursor='+encodeURIComponent(cursor):''));$('#login').hidden=true;$('#app').hidden=false;applyRole();
- const C={};d.counts.forEach(x=>C[x.status]=x);
- const set=(n,rs,v)=>{$(n).textContent=v? v.n:0;$(rs).textContent='Rs '+((v&&v.total)||0)};
- set('#st-appr','#st-appr-rs',C.approved);set('#st-pend','#st-pend-rs',C.pending);set('#st-rej','#st-rej-rs',C.rejected);
- rowsCache=cursor?rowsCache.concat(d.rows):d.rows;showRows(d.rows,!!cursor);nextCursor=d.nextCursor||null;$('#more').hidden=!nextCursor}catch(e){sessionStorage.removeItem('k');sessionStorage.removeItem('t');key='';token='';$('#login').hidden=false;$('#app').hidden=true;alert(e.message)}}
-// Shows who is logged in; viewers see a "View only" badge and the Statement tab is hidden
-// (viewers cannot approve, reject or import — the server enforces this too).
-function applyRole(){const w=$('#whoami');if(!who){w.hidden=true;return}
- w.hidden=false;$('#whoami-name').textContent=who;
- const rb=$('#whoami-role');rb.textContent=role==='viewer'?'View only':'Admin';rb.className='pill '+(role==='viewer'?'warn':'ok');
- document.querySelector('#maintabs button[data-t="statement"]').style.display=role==='viewer'?'none':''}
-// Graphs: daily bars for the last 30 days + horizontal bars by category and by province.
-// Pure CSS bars, no chart library.
-function hbar(label,n,approved,amount,max){const w=el('div',null,'hbar');
- w.append(el('span',label,'hbar-label'));
- const t=el('div',null,'hbar-track');const f=document.createElement('div');f.className='hbar-fill';f.style.width=(max>0?Math.round(n/max*100):0)+'%';t.append(f);w.append(t);
- w.append(el('b',n+' reg · '+approved+' approved · Rs '+amount,'hbar-val'));return w}
-async function loadStats(){const G=$('#graphs');G.textContent='';
- try{const d=await api('/api/admin/stats');
-  const tot=d.days.reduce((a,x)=>a+x.amount,0),totReg=d.days.reduce((a,x)=>a+x.registrations,0),totAppr=d.days.reduce((a,x)=>a+x.approved,0);
-  const sum=el('div',null,'msg good');sum.textContent='Last 30 days: '+totReg+' registrations, '+totAppr+' approved, Rs '+tot.toLocaleString('en-US')+' collected.';G.append(sum);
-  G.append(el('h3','Registrations per day'));
-  const bars=el('div',null,'bars');const max=Math.max(1,...d.days.map(x=>x.registrations));
-  d.days.forEach(x=>{const b=el('div',null,'bar');
-   const ap=document.createElement('div');ap.className='bar-appr';ap.style.height=(x.approved/max*100)+'%';
-   const pe=document.createElement('div');pe.className='bar-pend';pe.style.height=((x.registrations-x.approved)/max*100)+'%';
-   b.append(ap,pe);b.title=x.date+': '+x.registrations+' registered, '+x.approved+' approved, Rs '+x.amount;bars.append(b)});
-  G.append(bars);
-  const leg=el('p',null,'hint');leg.textContent='Each bar is one day, oldest on the left, today on the right. Dark = approved, light = still pending.';G.append(leg);
-  G.append(el('h3','By category'));
-  const mc=Math.max(1,...(d.byCategory||[]).map(x=>x.n));
-  (d.byCategory||[]).forEach(x=>G.append(hbar(x.category||'—',x.n,x.approved,x.amount,mc)));
-  G.append(el('h3','By province'));
-  const mp=Math.max(1,...(d.byProvince||[]).map(x=>x.n));
-  (d.byProvince||[]).forEach(x=>G.append(hbar(x.province||'—',x.n,x.approved,x.amount,mp)));
- }catch(e){G.append(el('div',e.message,'msg err'))}}
-$('#more').onclick=()=>{if(nextCursor)load(nextCursor)};
-document.querySelectorAll('#maintabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#maintabs button').forEach(x=>x.classList.toggle('on',x===b));['students','statement','backup','graphs'].forEach(t=>document.getElementById('tab-'+t).hidden=t!==b.dataset.t);if(b.dataset.t==='students')load();if(b.dataset.t==='graphs')loadStats()});
-$('#findbtn').onclick=async()=>{const q=norm($('#find').value);if(!q){load();return}
- if(st!=='pending'){st='pending';document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x.dataset.s==='pending'));await load()}
- const r=rowsCache.find(r=>norm(r.txn_id)===q);const L=$('#list');L.textContent='';
- if(!r){L.append(el('p','No pending student with this transaction ID.','hint'));return}
- L.append(cardEl(r))};
-$('#find').onkeydown=e=>{if(e.key==='Enter')$('#findbtn').click()};
-$('#export').onclick=async()=>{const o=$('#exportout');o.textContent='';try{const r=await fetch('/api/admin/export',{headers:authHeaders()});if(!r.ok)throw new Error('Backup failed');const text=await r.text();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='nnc2027-test-backup.csv';a.click();const hc=r.headers.get('x-exported-rows')||r.headers.get('x-export-count');let n=hc!=null?parseInt(hc,10):NaN;if(isNaN(n)){const lines=text.split('\n').filter(l=>l.trim());n=Math.max(0,lines.length-1)}o.append(el('div','Exported '+n+' registration'+(n===1?'':'s')+'.','msg good'))}catch(e){alert(e.message)}};
-async function act(id,action){if(action==='reject'&&!confirm('Reject this registration?'))return;const reason=prompt(action==='approve'?'Reason for approval:':'Reason for rejection:',action==='approve'?'Payment verified in statement':'Payment could not be verified');if(reason===null||!reason.trim())return;try{await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id,action,reason:reason.trim()})});load()}catch(e){alert(e.message)}}
-// Login: personal keys go through /api/admin/login (returns a 7-day session token);
-// the legacy shared admin key logs in the same way and keeps using x-admin-key.
-$('#in').onclick=async()=>{const k=$('#key').value.trim();if(!k)return;
- try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:k})});const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.error||'Wrong key.');
-  who=d.name;role=d.role||'admin';
-  if(d.token){token=d.token;key='';sessionStorage.setItem('t',token);sessionStorage.removeItem('k')}
-  else{key=k;token='';sessionStorage.setItem('k',key);sessionStorage.removeItem('t')}
-  load()}catch(e){alert(e.message)}};
-document.querySelectorAll('#statustabs button').forEach(b=>b.onclick=()=>{st=b.dataset.s;document.querySelectorAll('#statustabs button').forEach(x=>x.classList.toggle('on',x===b));load()});
+"use strict";
+/* ============================================================
+   NNC 2027 — Admin panel (TEST system only: nnc2027-test)
+   Real API wiring only — every figure comes from the live test API.
+   Design: the approved redesign preview (clean/light/card-based
+   Google Material Design, navy #17416B, teal #0F766E, gold
+   #D6B66D). Plain HTML/CSS/vanilla JS, no framework.
+   API base + vendor paths are injected at build time:
+   - root admin.html:  API = '' (relative), VENDOR = '/vendor/'
+   - demo admin.html:  API = 'https://nnc2027-test.pages.dev', VENDOR = 'vendor/'
+   ============================================================ */
+var API = "";
+var VENDOR = "/vendor/";
+var LOGO_SRC = "data:image/png;base64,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";
+var PAGE_SIZE = 50;
+
+/* ---------------- Helpers ---------------- */
+function el(id){ return document.getElementById(id); }
+function $(s){ return document.querySelector(s); }
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function initials(name){
+  var parts=String(name||"?").trim().split(/\s+/);
+  var a=(parts[0]||"S").charAt(0), b=(parts[parts.length-1]||"").charAt(0);
+  return (a+(parts.length>1?b:"")).toUpperCase();
+}
+function fmtRs(n){ return "Rs " + Number(n||0).toLocaleString("en-US"); }
+var MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDay(iso){ /* "2026-12-04" -> "4 Dec" */
+  var p=String(iso||"").split("-");
+  if(p.length<3) return String(iso||"");
+  return parseInt(p[2],10)+" "+MONTHS[parseInt(p[1],10)-1];
+}
+function fmtDateTime(iso){ /* ISO timestamp -> "4 Dec 2026, 2:30 PM" (device time) */
+  var d=new Date(iso);
+  if(isNaN(d.getTime())) return String(iso||"");
+  var h=d.getHours(), ampm=h>=12?"PM":"AM"; h=h%12; if(h===0)h=12;
+  var m=d.getMinutes(); if(m<10)m="0"+m;
+  return d.getDate()+" "+MONTHS[d.getMonth()]+" "+d.getFullYear()+", "+h+":"+m+" "+ampm;
+}
+function fmtDateLong(iso){ /* "2026-12-04" -> "4 Dec 2026" */
+  var p=String(iso||"").split("-");
+  if(p.length<3) return String(iso||"");
+  return parseInt(p[2],10)+" "+MONTHS[parseInt(p[1],10)-1]+" "+p[0];
+}
+var toastTimer=null;
+function toast(msg,isError){
+  var t=el("toast");
+  t.textContent=msg;
+  t.className="toast show"+(isError?" error":"");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ t.className="toast"+(isError?" error":""); },3400);
+}
+function statusPill(status){
+  var label=status.charAt(0).toUpperCase()+status.slice(1);
+  return '<span class="pill '+status+'">'+label+'</span>';
+}
+function icon(name){
+  var paths={
+    alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
+    file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/>',
+    download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    chart:'<path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>',
+    clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    building:'<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+    phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    mail:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    idcard:'<rect width="18" height="14" x="3" y="5" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M14 9h3"/><path d="M14 13h3"/><path d="M5.5 16a1.5 1.5 0 0 0 0 3h.01"/>',
+    card:'<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+    hash:'<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
+    x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+    upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+    calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    shield:'<path d="M20 13c0 5-3.5 7.5-7.7 9a.6.6 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 .7-1c2.4-.7 4.7-1.6 6.8-2.9a1 1 0 0 1 1 0c2.1 1.3 4.4 2.2 6.8 2.9a1 1 0 0 1 .7 1Z"/>'
+  };
+  return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||"")+'</svg>';
+}
+
+/* ---------------- Session / auth ---------------- */
+var key=sessionStorage.getItem('k')||'';
+var token=sessionStorage.getItem('t')||'';
+var who=sessionStorage.getItem('n')||'';
+var role=sessionStorage.getItem('r')||'admin';
+/* Session mode (personal key) sends x-session; legacy shared-key mode sends x-admin-key. */
+function authHeaders(){ return token?{'x-session':token}:{'x-admin-key':key}; }
+async function api(p,o){
+  o=o||{};
+  var r=await fetch(API+p,{method:o.method||'GET',headers:{'content-type':'application/json',...authHeaders()},body:o.body});
+  var d=await r.json().catch(function(){ return {}; });
+  if(!r.ok) throw new Error(d.error||('Request failed ('+r.status+')'));
+  return d;
+}
+function clearSession(){
+  sessionStorage.removeItem('k'); sessionStorage.removeItem('t');
+  sessionStorage.removeItem('n'); sessionStorage.removeItem('r');
+  key=''; token=''; who=''; role='admin';
+}
+
+/* ---------------- App state ---------------- */
+var state={
+  loggedIn:false,
+  section:"students",
+  filter:"all",          /* all | pending | approved | rejected */
+  search:"",
+  stmtSource:"easypaisa",
+  stmtMatches:null,      /* null = no preview run yet */
+  chartMetric:"regs"     /* regs | approvals | money */
+};
+/* Counts from GET /api/admin/list counts[] (missing status = 0). */
+var counts={approved:{n:0,total:0},pending:{n:0,total:0},rejected:{n:0,total:0}};
+function applyCounts(d){
+  var c={approved:{n:0,total:0},pending:{n:0,total:0},rejected:{n:0,total:0}};
+  (d.counts||[]).forEach(function(x){ if(c[x.status]) c[x.status]={n:x.n||0,total:x.total||0}; });
+  counts=c;
+}
+/* Per-status row stores. The list API takes one status at a time, so the
+   "All" filter keeps one cache per status and merges them (newest first).
+   Each cached row is tagged with its status (_status) because the API rows
+   carry no status field of their own. */
+var rowCaches={
+  pending:{rows:[],nextCursor:null,loaded:false},
+  approved:{rows:[],nextCursor:null,loaded:false},
+  rejected:{rows:[],nextCursor:null,loaded:false}
+};
+function resetCaches(){
+  Object.keys(rowCaches).forEach(function(s){ rowCaches[s]={rows:[],nextCursor:null,loaded:false}; });
+}
+/* 30-day stats from GET /api/admin/stats (null until loaded). */
+var statsData=null;
+
+async function loadStatusPage(status,cursor){
+  var url='/api/admin/list?status='+status+'&limit='+PAGE_SIZE+(cursor?'&cursor='+encodeURIComponent(cursor):'');
+  var d=await api(url);
+  applyCounts(d);
+  var cache=rowCaches[status];
+  (d.rows||[]).forEach(function(r){ r._status=status; });
+  cache.rows=cursor?cache.rows.concat(d.rows||[]):(d.rows||[]);
+  cache.nextCursor=d.nextCursor||null;
+  cache.loaded=true;
+  return d;
+}
+/* Load the first page(s) for the current filter. Throws on auth/network
+   failure — the caller shows the login screen with the error. */
+async function loadFilter(){
+  if(state.filter==='all'){
+    await Promise.all([
+      loadStatusPage('pending',null),
+      loadStatusPage('approved',null),
+      loadStatusPage('rejected',null)
+    ]);
+  } else {
+    await loadStatusPage(state.filter,null);
+  }
+}
+async function loadMore(){
+  if(state.filter==='all'){
+    var jobs=[];
+    ['pending','approved','rejected'].forEach(function(s){
+      if(rowCaches[s].nextCursor) jobs.push(loadStatusPage(s,rowCaches[s].nextCursor));
+    });
+    if(jobs.length) await Promise.all(jobs);
+  } else if(rowCaches[state.filter].nextCursor){
+    await loadStatusPage(state.filter,rowCaches[state.filter].nextCursor);
+  }
+}
+function hasMore(){
+  if(state.filter==='all') return ['pending','approved','rejected'].some(function(s){ return !!rowCaches[s].nextCursor; });
+  return !!rowCaches[state.filter].nextCursor;
+}
+function loadedRows(){
+  var rows;
+  if(state.filter==='all'){
+    rows=rowCaches.pending.rows.concat(rowCaches.approved.rows,rowCaches.rejected.rows);
+    rows=rows.slice().sort(function(a,b){
+      var ca=String(a.created_at||""), cb=String(b.created_at||"");
+      if(cb!==ca) return cb<ca?-1:1;
+      return String(b.id).localeCompare(String(a.id));
+    });
+  } else {
+    rows=rowCaches[state.filter].rows.slice();
+  }
+  return rows;
+}
+var norm=function(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,''); };
+/* Search covers the LOADED rows only — there is no server-side search API.
+   It matches transaction ID, name, registration code or mobile. */
+function visibleRows(){
+  var rows=loadedRows();
+  var q=norm(state.search);
+  if(!q) return rows;
+  return rows.filter(function(r){
+    return norm(r.txn_id+" "+r.name+" "+r.code+" "+r.mobile).indexOf(q)!==-1;
+  });
+}
+function totalCount(){ return counts.approved.n+counts.pending.n+counts.rejected.n; }
+
+/* ---------------- Login ---------------- */
+function renderLogin(errMsg){
+  var root=el("appRoot");
+  root.innerHTML =
+  '<div class="column">'+
+    '<div class="login-wrap">'+
+      '<img class="login-logo" src="'+LOGO_SRC+'" alt="NSM logo" />'+
+      '<h1 class="login-title">National Nurses Convention 2027</h1>'+
+      '<p class="login-sub">Admin panel — test system. Sign in with your key to continue.</p>'+
+      '<div class="card login-card">'+
+        '<div class="field" style="margin-bottom:6px;">'+
+          '<label for="loginKey">Admin key / personal key</label>'+
+          '<input class="input" id="loginKey" type="password" autocomplete="off" placeholder="Enter your key" />'+
+          '<div class="hint">Use your own personal key, or the shared admin key.</div>'+
+          '<div class="hint">Example: NNC27-TEST-ADMIN-XXXXXXXXXXXXXXXX</div>'+
+          '<div class="field-error" id="loginError"></div>'+
+        '</div>'+
+        '<button class="btn btn-navy btn-block" id="btnKeyLogin" type="button">Sign in</button>'+
+        '<p class="role-note">Admin can approve, reject and match statements.<br/>President view-only can see everything except Statement, and cannot change any record.</p>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+  if(errMsg){
+    var e=el("loginError");
+    e.textContent=errMsg;
+    e.classList.add("show");
+  }
+  el("btnKeyLogin").addEventListener("click",doLogin);
+  el("loginKey").addEventListener("keydown",function(ev){ if(ev.key==="Enter") doLogin(); });
+  el("loginKey").addEventListener("input",function(){
+    el("loginKey").classList.remove("invalid");
+    el("loginError").classList.remove("show");
+  });
+  setTimeout(function(){ var i=el("loginKey"); if(i) i.focus(); },60);
+}
+async function doLogin(){
+  var k=el("loginKey").value.trim();
+  var errBox=el("loginError");
+  if(!k){
+    el("loginKey").classList.add("invalid");
+    errBox.textContent="Please type your key first.";
+    errBox.classList.add("show");
+    return;
+  }
+  var btn=el("btnKeyLogin");
+  btn.disabled=true; btn.textContent="Signing in…";
+  try{
+    var r=await fetch(API+'/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:k})});
+    var d=await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error||'Wrong key.');
+    who=d.name||'Admin'; role=d.role||'admin';
+    if(d.token){ token=d.token; key=''; sessionStorage.setItem('t',token); sessionStorage.removeItem('k'); }
+    else { key=k; token=''; sessionStorage.setItem('k',key); sessionStorage.removeItem('t'); }
+    sessionStorage.setItem('n',who); sessionStorage.setItem('r',role);
+    await enterApp();
+  }catch(e){
+    btn.disabled=false; btn.textContent="Sign in";
+    errBox.textContent=e.message;
+    errBox.classList.add("show");
+  }
+}
+function logout(){
+  clearSession();
+  state.loggedIn=false; state.stmtMatches=null; state.detailRow=null;
+  closeModal(); closeDetail(true);
+  statsData=null; resetCaches();
+  renderLogin();
+}
+/* After a successful login (or a stored session): show the app shell,
+   load the first page of students and the 30-day stats. On a failed
+   load, clear the session and show the login again with the error. */
+async function enterApp(){
+  state.loggedIn=true;
+  state.section="students"; state.filter="all"; state.search="";
+  state.stmtMatches=null;
+  renderApp(true);
+  try{
+    await loadFilter();
+    try{ await loadStats(); }catch(e){ /* stats failure is non-fatal; counters show "—" for today */ }
+    renderStudents(false);
+  }catch(e){
+    clearSession();
+    state.loggedIn=false;
+    renderLogin(e.message);
+  }
+}
+
+/* ---------------- App shell ---------------- */
+function renderApp(withLoading){
+  var root=el("appRoot");
+  var isViewer = role==="viewer";
+  var navItems=[
+    {key:"students", label:"Students", ic:"users"},
+    {key:"statement", label:"Statement", ic:"file"},
+    {key:"backup", label:"Backup", ic:"download"},
+    {key:"graphs", label:"Graphs", ic:"chart"}
+  ];
+  var navHtml=navItems.map(function(n){
+    if(n.key==="statement" && isViewer) return "";
+    var active=state.section===n.key?" active":"";
+    return '<button type="button" class="nav-btn'+active+'" data-nav="'+n.key+'">'+icon(n.ic)+'<span>'+n.label+'</span></button>';
+  }).join("");
+  root.innerHTML =
+  '<div class="column">'+
+    '<header class="app-header">'+
+      '<div class="header-row">'+
+        '<img class="header-logo" src="'+LOGO_SRC+'" alt="NSM logo" />'+
+        '<div class="header-titles">'+
+          '<div class="header-title">National Nurses Convention 2027</div>'+
+          '<div class="header-sub">Admin panel · Logged in as '+esc(who)+' · '+(isViewer?"View-only":"Admin")+'</div>'+
+        '</div>'+
+        '<button class="avatar-btn" id="btnProfile" type="button" aria-label="Profile and menu">'+esc(initials(who))+'</button>'+
+      '</div>'+
+    '</header>'+
+    '<main id="mainArea"></main>'+
+    '<nav class="bottom-nav" aria-label="Main sections">'+navHtml+'</nav>'+
+  '</div>'+
+  '<div id="detailRoot"></div>'+
+  '<div id="modalRoot"></div>';
+  var navBtns=root.querySelectorAll(".nav-btn");
+  for(var i=0;i<navBtns.length;i++){
+    navBtns[i].addEventListener("click",function(){ goSection(this.getAttribute("data-nav")); });
+  }
+  el("btnProfile").addEventListener("click",openProfile);
+  renderSection(withLoading);
+}
+function goSection(key){
+  if(key==="statement" && role==="viewer"){ renderPermissionDenied(); return; }
+  state.section=key;
+  closeDetail(true);
+  var navBtns=document.querySelectorAll(".nav-btn");
+  for(var i=0;i<navBtns.length;i++){
+    navBtns[i].classList.toggle("active", navBtns[i].getAttribute("data-nav")===key);
+  }
+  renderSection(false);
+  window.scrollTo(0,0);
+}
+function renderSection(withLoading){
+  if(state.section==="students") renderStudents(withLoading);
+  else if(state.section==="statement") renderStatement();
+  else if(state.section==="backup") renderBackup();
+  else if(state.section==="graphs") renderGraphs();
+}
+
+/* "Collected today" from GET /api/admin/stats days (30 days, UTC, amount =
+   sum of APPROVED fees only). Latest day vs the day before.
+   Edge case — previous day's amount is 0: no percentage is shown at all
+   (never divide by zero). If today > 0 the amount is shown with the label
+   "vs Rs 0 yesterday"; if both are 0 it shows "Rs 0" with no change. */
+function todayCollected(){
+  var days=(statsData&&statsData.days)||[];
+  if(!days.length) return null;
+  var today=days[days.length-1].amount||0;
+  var prev=days.length>1?(days[days.length-2].amount||0):0;
+  var pct=prev>0?((today-prev)/prev*100):null;
+  return {amount:today, prev:prev, pct:pct};
+}
+function countersHtml(){
+  var total=totalCount();
+  var pa=total?(counts.approved.n/total*100):0;
+  var pp=total?(counts.pending.n/total*100):0;
+  var pr=total?(counts.rejected.n/total*100):0;
+  var tc=todayCollected();
+  var todayHtml;
+  if(!tc){
+    todayHtml='<div class="tc-today-amt"><span class="amt num" style="color:#9DB4C8;">—</span></div>';
+  } else if(tc.pct!==null){
+    var sign=tc.pct>=0?"+":"";
+    var amtTxt=tc.amount>0?("+"+fmtRs(tc.amount)):fmtRs(tc.amount);
+    todayHtml='<div class="tc-today-amt"><span class="amt num">'+amtTxt+'</span><span class="pct num">'+sign+tc.pct.toFixed(1)+'%</span></div>';
+  } else if(tc.amount>0){
+    todayHtml='<div class="tc-today-amt"><span class="amt num">+'+fmtRs(tc.amount)+'</span><span class="pct num" style="color:#9DB4C8;font-size:12.5px;font-weight:600;">vs Rs 0 yesterday</span></div>';
+  } else {
+    todayHtml='<div class="tc-today-amt"><span class="amt num">'+fmtRs(0)+'</span></div>';
+  }
+  return '<div class="total-card" role="group" aria-label="Registration counters">'+
+    '<div class="tc-left">'+
+      '<div class="tc-label">Total collected</div>'+
+      '<div class="tc-total num">'+fmtRs(counts.approved.total)+'</div>'+
+      '<div class="tc-today-label">Collected today &#8964;</div>'+
+      todayHtml+
+    '</div>'+
+    '<div class="tc-right">'+
+      '<div class="tc-bar" aria-hidden="true">'+
+        '<span class="tc-seg approved" style="width:'+pa.toFixed(1)+'%"></span>'+
+        '<span class="tc-seg pending" style="width:'+pp.toFixed(1)+'%"></span>'+
+        '<span class="tc-seg rejected" style="width:'+pr.toFixed(1)+'%"></span>'+
+      '</div>'+
+      '<div class="tc-legend">'+
+        '<span><i class="dot approved"></i>Approved <b class="num">'+counts.approved.n+'</b></span>'+
+        '<span><i class="dot pending"></i>Pending <b class="num">'+counts.pending.n+'</b></span>'+
+        '<span><i class="dot rejected"></i>Rejected <b class="num">'+counts.rejected.n+'</b></span>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+
+/* ---------------- Students ---------------- */
+function chipCounts(){
+  return {all:totalCount(),pending:counts.pending.n,approved:counts.approved.n,rejected:counts.rejected.n};
+}
+function renderStudents(withLoading){
+  var main=el("mainArea");
+  if(!main) return;
+  var c=chipCounts();
+  var chips=[
+    {key:"all",label:"All"},
+    {key:"pending",label:"Pending"},
+    {key:"approved",label:"Approved"},
+    {key:"rejected",label:"Rejected"}
+  ].map(function(ch){
+    return '<button type="button" class="chip'+(state.filter===ch.key?" active":"")+'" data-filter="'+ch.key+'">'+ch.label+'<span class="chip-count num">'+c[ch.key]+'</span></button>';
+  }).join("");
+  main.innerHTML =
+    '<h2 class="section-title">Students</h2>'+
+    '<div class="gold-rule"></div>'+
+    countersHtml()+
+    '<div class="search-wrap">'+icon("search")+
+      '<input class="search-input" id="searchInput" type="search" inputmode="search" placeholder="Search name, code or mobile" value="'+esc(state.search)+'" aria-label="Search students" />'+
+      (state.search?'<button class="search-clear" id="searchClear" type="button" aria-label="Clear search">'+icon("x")+'</button>':"")+
+    '</div>'+
+    '<div class="filter-row" role="group" aria-label="Status filters">'+chips+'</div>'+
+    '<div id="listArea">'+(withLoading?'<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading students…</div><p>Fetching the registration list.</p></div>':"")+'</div>';
+  var chipsEls=main.querySelectorAll(".chip");
+  for(var i=0;i<chipsEls.length;i++){
+    chipsEls[i].addEventListener("click",function(){
+      state.filter=this.getAttribute("data-filter");
+      state.search="";
+      renderStudents(false);
+      if(!rowCaches[state.filter==='all'?'pending':state.filter].loaded && state.filter!=='all'){
+        reloadCurrentFilter();
+      } else if(state.filter==='all' && (!rowCaches.pending.loaded||!rowCaches.approved.loaded||!rowCaches.rejected.loaded)){
+        reloadCurrentFilter();
+      }
+    });
+  }
+  var input=el("searchInput");
+  input.addEventListener("input",function(){
+    state.search=this.value;
+    renderListOnly();
+    /* Keep the clear button in sync without losing focus. */
+    var hasClear=!!el("searchClear");
+    if(!!state.search!==hasClear){
+      var pos=this.selectionStart;
+      renderStudents(false);
+      var again=el("searchInput");
+      again.focus();
+      try{ again.setSelectionRange(pos,pos); }catch(e){}
+    }
+  });
+  var clearBtn=el("searchClear");
+  if(clearBtn) clearBtn.addEventListener("click",function(){
+    state.search=""; renderStudents(false); el("searchInput").focus();
+  });
+  renderListOnly();
+}
+async function reloadCurrentFilter(){
+  try{
+    await loadFilter();
+    if(state.section==="students") renderStudents(false);
+  }catch(e){
+    clearSession(); state.loggedIn=false;
+    renderLogin(e.message);
+  }
+}
+function renderListOnly(){
+  var area=el("listArea");
+  if(!area) return;
+  var loaded=loadedRows().length;
+  var list=visibleRows();
+  if(!rowCaches.pending.loaded && !rowCaches.approved.loaded && !rowCaches.rejected.loaded){
+    area.innerHTML='<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading students…</div><p>Fetching the registration list.</p></div>';
+    return;
+  }
+  if(loaded===0){
+    area.innerHTML='<div class="state-box"><div class="state-title">No registrations yet</div><p>When students register, they will appear here.</p></div>';
+    return;
+  }
+  if(list.length===0){
+    area.innerHTML='<div class="state-box"><div class="state-title">No results found</div><p>No loaded student matches your search or filter. Search covers transaction ID, name, code and mobile in the rows already loaded.</p><button class="btn btn-outline btn-sm" id="btnResetSearch" type="button">Clear search &amp; filters</button></div>';
+    el("btnResetSearch").addEventListener("click",function(){
+      state.search=""; state.filter="all"; renderStudents(false);
+    });
+    return;
+  }
+  var searchNote = state.search
+    ? '<p class="hint" style="margin:0 0 8px;">Searching the '+loaded+' loaded row'+(loaded===1?"":"s")+' — use Load more below to search further.</p>'
+    : "";
+  var rows=list.map(function(s,idx){
+    return '<button type="button" class="student-row" data-student="'+esc(s.id)+'">'+
+      '<span class="initials'+(idx%2?" teal":"")+'">'+esc(initials(s.name))+'</span>'+
+      '<span class="row-main">'+
+        '<span class="row-name">'+esc(s.name)+'</span>'+
+        '<span class="row-meta" style="display:block;">'+esc(s.category||"")+' · '+esc(s.city||"")+'</span>'+
+        '<span class="row-txn mono" style="display:block;">'+esc(s.txn_id||"")+'</span>'+
+      '</span>'+
+      '<span class="row-side"><span class="row-fee num">'+fmtRs(s.fee)+'</span>'+statusPill(s._status||state.filter)+'</span>'+
+    '</button>';
+  }).join("");
+  var more="";
+  if(hasMore()){
+    more='<button class="load-more" id="btnLoadMore" type="button">Load more ('+PAGE_SIZE+')</button>';
+  } else {
+    more='<div class="list-end">All '+list.length+' loaded record'+(list.length===1?"":"s")+' shown</div>';
+  }
+  area.innerHTML=searchNote+'<div class="student-list">'+rows+'</div>'+more;
+  var rowEls=area.querySelectorAll(".student-row");
+  for(var i=0;i<rowEls.length;i++){
+    rowEls[i].addEventListener("click",function(){
+      var id=this.getAttribute("data-student");
+      var found=null;
+      loadedRows().forEach(function(r){ if(String(r.id)===String(id)) found=r; });
+      if(found) openDetail(found);
+    });
+  }
+  var lm=el("btnLoadMore");
+  if(lm) lm.addEventListener("click",async function(){
+    lm.disabled=true; lm.textContent="Loading…";
+    try{ await loadMore(); }catch(e){ toast(e.message,true); }
+    if(state.section==="students") renderStudents(false);
+  });
+}
+
+/* ---------------- Student detail (v2 card) ---------------- */
+function dcField(iconName,label,valueText){
+  return '<div class="dc-field"><span class="dc-label">'+icon(iconName)+'<span>'+esc(label)+':</span></span><span class="dc-v" title="'+esc(valueText)+'">'+esc(valueText)+'</span></div>';
+}
+function openDetail(s){
+  state.detailRow=s;
+  var isViewer=role==="viewer";
+  var status=s._status||state.filter;
+  var canDecide = !isViewer && status==="pending";
+  var isMatched = !!(s.matched_line && s.matched_line.trim());
+  var pillIcon = status==="pending" ? icon("clock") : (status==="approved" ? icon("check") : icon("x"));
+  var pillLabel = status.charAt(0).toUpperCase()+status.slice(1);
+  var pill = '<span class="pill '+status+'">'+pillIcon+esc(pillLabel)+'</span>';
+  var decidedLine="";
+  if(status!=="pending"){
+    var parts=[];
+    if(s.decided_by) parts.push("Decided by "+s.decided_by);
+    /* The list API returns no decision timestamp, so no decision time can be shown here. */
+    if(s.note) parts.push((status==="rejected"?"Rejection reason: ":"Decision reason: ")+s.note);
+    if(parts.length) decidedLine='<div class="dc-decided">'+esc(parts.join(" • "))+'</div>';
+  }
+  var actions="";
+  if(canDecide){
+    actions='<div class="dc-actions"><button class="btn btn-teal" id="btnApprove" type="button">'+icon("check")+'Approve</button>'+
+      (s.used_at?"":'<button class="btn btn-red" id="btnReject" type="button">'+icon("x")+'Reject</button>')+'</div>';
+  }
+  var viewerNote = isViewer ? '<div class="readonly-note">'+icon("shield")+'<span>You are in view-only mode. You can read this record, but approve and reject controls are not available.</span></div>' : "";
+  el("detailRoot").innerHTML =
+  '<div class="dc-overlay" id="dcOverlay">'+
+    '<div class="dc-card" role="dialog" aria-modal="true" aria-label="Student detail">'+
+      '<button class="dc-close" id="btnDcClose" type="button" aria-label="Close">'+icon("x")+'</button>'+
+      '<div class="dc-head">'+
+        '<span class="dc-avatar">'+esc(initials(s.name))+'</span>'+
+        '<span class="dc-head-main"><span class="dc-name" title="'+esc(s.name)+'">'+esc(s.name)+'</span>'+
+        '<span class="dc-meta">'+esc(s.category||"")+' · '+esc(s.city||"")+'</span></span>'+
+        '<span class="dc-pill-wrap">'+pill+'</span>'+
+      '</div>'+
+      '<div class="dc-divider"></div>'+
+      viewerNote+
+      '<div class="dc-grid">'+
+        dcField("building","Institution",s.institution||"Not provided")+
+        dcField("user","Gender",s.gender||"Not provided")+
+        dcField("phone","Mobile",s.mobile||"Not provided")+
+        dcField("idcard","CNIC",s.cnic?s.cnic:"Not provided")+
+        dcField("mail","Email",s.email||"Not provided")+
+        dcField("card","Payment",s.method||"Not provided")+
+        dcField("pin","Province",s.province||"Not provided")+
+        dcField("hash","Reg. Code",s.code+(s.used_at?" · ENTERED":""))+
+        dcField("calendar","Registered",s.created_at?fmtDateTime(s.created_at):"Not provided")+
+      '</div>'+
+      '<div class="dc-txn">'+icon("file")+
+        '<div style="min-width:0;">'+
+          '<div class="dc-txn-line">Transaction ID: <b>'+esc(s.txn_id||"")+'</b></div>'+
+          '<div class="dc-match">Fee: <b>'+fmtRs(s.fee)+(s.period?" ("+esc(s.period)+")":"")+'</b><span class="dc-txn-sep"> | </span>Matched Statement: '+(isMatched?'<b>Yes</b><span class="dc-check">'+icon("check")+'</span>':'<b>No</b>')+'</div>'+
+          (isMatched?'<div class="dc-decided" style="margin-top:2px;">'+esc(s.matched_line)+'</div>':"")+
+        '</div>'+
+      '</div>'+
+      decidedLine+
+      actions+
+    '</div>'+
+  '</div>';
+  document.body.style.overflow="hidden";
+  el("btnDcClose").addEventListener("click",function(){ closeDetail(); });
+  el("dcOverlay").addEventListener("click",function(e){ if(e.target===this) closeDetail(); });
+  if(canDecide){
+    el("btnApprove").addEventListener("click",function(){ openDecisionDialog(s,"approve"); });
+    var rb=el("btnReject");
+    if(rb) rb.addEventListener("click",function(){ openDecisionDialog(s,"reject"); });
+  }
+}
+function closeDetail(skipRender){
+  state.detailRow=null;
+  document.body.style.overflow="";
+  var dr=el("detailRoot");
+  if(dr) dr.innerHTML="";
+  if(!skipRender && state.loggedIn && state.section==="students") renderStudents(false);
+}
+
+/* ---------------- Approve / Reject dialog ---------------- */
+function openDecisionDialog(s,action){
+  var isApprove = action==="approve";
+  openModal(
+    '<h2>'+(isApprove?"Approve registration":"Reject registration")+'</h2>'+
+    '<p class="modal-sub">Please confirm this '+(isApprove?"approval":"rejection")+'. A reason is required and will be saved with your name and the time.</p>'+
+    '<div class="modal-student-line"><span class="initials">'+esc(initials(s.name))+'</span><span style="min-width:0;"><span class="ms-name" style="display:block;">'+esc(s.name)+'</span><span class="ms-meta" style="display:block;">'+esc(s.category||"")+' · '+esc(s.txn_id||"")+' · '+fmtRs(s.fee)+'</span></span></div>'+
+    '<div class="field"><label for="decisionReason">'+(isApprove?"Approval reason":"Rejection reason")+'</label>'+
+    '<textarea class="textarea" id="decisionReason" rows="3" style="min-height:84px;" placeholder="'+(isApprove?"e.g. Payment matched in the Easypaisa statement":"e.g. Transaction ID not found in the statement")+'"></textarea>'+
+    '<div class="field-error" id="decisionError">A reason is required before you can confirm.</div></div>'+
+    '<div class="modal-actions"><button class="btn btn-outline" id="modalCancel" type="button">Cancel</button>'+
+    '<button class="btn '+(isApprove?"btn-teal":"btn-red")+'" id="modalConfirm" type="button">Confirm '+(isApprove?"approval":"rejection")+'</button></div>'
+  );
+  el("modalCancel").addEventListener("click",closeModal);
+  el("modalConfirm").addEventListener("click",async function(){
+    var reason=el("decisionReason").value.trim();
+    if(!reason){
+      el("decisionReason").classList.add("invalid");
+      el("decisionError").classList.add("show");
+      el("decisionReason").focus();
+      return;
+    }
+    var btn=el("modalConfirm");
+    btn.disabled=true; btn.textContent="Saving…";
+    try{
+      await api('/api/admin/decide',{method:'POST',body:JSON.stringify({id:s.id,action:action,reason:reason})});
+      closeModal();
+      closeDetail(true);
+      toast((isApprove?"Approved: ":"Rejected: ")+s.name);
+      try{ await loadStats(); }catch(e){}
+      await reloadCurrentFilter();
+    }catch(e){
+      btn.disabled=false; btn.textContent=isApprove?"Confirm approval":"Confirm rejection";
+      var eb=el("decisionError");
+      eb.textContent=e.message;
+      eb.classList.add("show");
+    }
+  });
+  setTimeout(function(){ var t=el("decisionReason"); if(t) t.focus(); },60);
+}
+
+/* ---------------- Modal plumbing ---------------- */
+function openModal(html){
+  el("modalRoot").innerHTML='<div class="modal-overlay" id="modalOverlay"><div class="modal-card" role="dialog" aria-modal="true">'+html+'</div></div>';
+  el("modalOverlay").addEventListener("click",function(e){ if(e.target===this) closeModal(); });
+}
+function closeModal(){
+  var m=el("modalRoot");
+  if(m) m.innerHTML="";
+}
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"){
+    if(el("modalRoot") && el("modalRoot").innerHTML) closeModal();
+    else if(el("detailRoot") && el("detailRoot").innerHTML) closeDetail();
+  }
+});
+
+/* ---------------- Profile / menu ---------------- */
+function openProfile(){
+  var isViewer=role==="viewer";
+  openModal(
+    '<div class="profile-head"><span class="initials">'+esc(initials(who))+'</span>'+
+    '<span style="min-width:0;"><span style="display:block;font-size:16.5px;font-weight:800;">'+esc(who)+'</span>'+
+    '<span style="display:block;font-size:12.5px;color:var(--muted);">Logged in as '+esc(who)+'</span></span>'+
+    '<span class="role-badge'+(isViewer?" viewer":"")+'" style="margin-left:auto;">'+(isViewer?"View-only":"Admin")+'</span></div>'+
+    '<p class="modal-sub">National Nurses Convention 2027 — admin panel (test system).</p>'+
+    '<button class="menu-item" id="menuStudents" type="button">'+icon("users")+'<span>Students</span></button>'+
+    (isViewer?"":'<button class="menu-item" id="menuStatement" type="button">'+icon("file")+'<span>Statement</span></button>')+
+    '<button class="menu-item" id="menuBackup" type="button">'+icon("download")+'<span>Backup (CSV)</span></button>'+
+    '<button class="menu-item" id="menuGraphs" type="button">'+icon("chart")+'<span>Graphs</span></button>'+
+    '<button class="menu-item danger" id="menuLogout" type="button">'+icon("logout")+'<span>Logout</span></button>'
+  );
+  function bind(id,section){
+    var b=el(id);
+    if(b) b.addEventListener("click",function(){ closeModal(); goSection(section); });
+  }
+  bind("menuStudents","students");
+  bind("menuStatement","statement");
+  bind("menuBackup","backup");
+  bind("menuGraphs","graphs");
+  el("menuLogout").addEventListener("click",function(){
+    openModal(
+      '<h2>Logout?</h2><p class="modal-sub">You are logged in as '+esc(who)+' ('+(isViewer?"View-only":"Admin")+').</p>'+
+      '<div class="modal-actions"><button class="btn btn-outline" id="logoutCancel" type="button">Stay logged in</button>'+
+      '<button class="btn btn-red" id="logoutConfirm" type="button">Logout</button></div>'
+    );
+    el("logoutCancel").addEventListener("click",closeModal);
+    el("logoutConfirm").addEventListener("click",logout);
+  });
+}
+function renderPermissionDenied(){
+  var main=el("mainArea");
+  if(!main) return;
+  main.innerHTML =
+    '<h2 class="section-title">Statement</h2><div class="gold-rule"></div>'+
+    '<div class="state-box">'+icon("shield")+
+    '<div class="state-title">View-only access</div>'+
+    '<p>The Statement section is for Admin users only. In view-only mode you can see Students, Backup and Graphs, but you cannot match statements or change any record.</p>'+
+    '<button class="btn btn-navy btn-sm" id="btnDeniedBack" type="button">Back to Students</button></div>';
+  el("btnDeniedBack").addEventListener("click",function(){ goSection("students"); });
+}
+
+/* ---------------- Statement ---------------- */
+/* How-to text + example receipts, kept from the current admin. The
+   example receipts are illustrations of the format, not registrations. */
+var SRC={
+  easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.','Tip: you can also download the e-statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
+  jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.','Tip: you can also download the statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
+  bank:{title:'Bank statement (CSV)',steps:['Choose source','Download CSV','Upload & match'],how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],rows:[['Date','01 Dec 2026'],['Description','IBFT 59096781046 Ayesha Khan'],['Amount','Rs 500'],['Balance','Rs 12,500']]}
+};
+function srcLabel(){ return state.stmtSource.charAt(0).toUpperCase()+state.stmtSource.slice(1); }
+function renderStatement(){
+  var main=el("mainArea");
+  if(!main) return;
+  var sources=["easypaisa","jazzcash","bank"].map(function(src){
+    var label=src.charAt(0).toUpperCase()+src.slice(1);
+    return '<button type="button" data-source="'+src+'" class="'+(state.stmtSource===src?"active":"")+'">'+label+'</button>';
+  }).join("");
+  main.innerHTML =
+    '<h2 class="section-title">Statement</h2><div class="gold-rule"></div>'+
+    '<p class="section-sub">Match payments from the official account statement against pending registrations. Previewing matches never approves anyone — approval happens only after you confirm.</p>'+
+    countersHtml()+
+    '<div class="field"><label>Payment source</label><div class="segmented" role="group" aria-label="Payment source">'+sources+'</div></div>'+
+    '<div id="srcinfo"></div>'+
+    '<div class="field"><label for="stmtText">Paste statement text</label>'+
+    '<textarea class="textarea" id="stmtText" placeholder="Paste the '+esc(srcLabel())+' statement text here. Each payment line should include the transaction ID and the amount."></textarea>'+
+    '<div class="field-error" id="stmtError">Paste some statement text first, then preview the matches.</div></div>'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;">'+
+      '<button class="btn btn-outline btn-sm" id="btnPdf" type="button">'+icon("upload")+'Upload statement PDF</button>'+
+    '</div>'+
+    '<input id="fileInput" type="file" accept=".csv,.txt,.pdf" hidden />'+
+    '<pre id="pdfprev" class="pdfprev" hidden></pre>'+
+    '<div id="impout"></div>'+
+    '<button class="btn btn-navy btn-block" id="btnPreview" type="button" style="margin-top:10px;">Preview matches</button>'+
+    '<div id="stmtResults" style="margin-top:16px;"></div>';
+  var segBtns=main.querySelectorAll(".segmented button");
+  for(var i=0;i<segBtns.length;i++){
+    segBtns[i].addEventListener("click",function(){
+      state.stmtSource=this.getAttribute("data-source");
+      state.stmtMatches=null;
+      renderStatement();
+    });
+  }
+  showSrc(state.stmtSource);
+  el("btnPdf").addEventListener("click",function(){ el("fileInput").click(); });
+  el("fileInput").addEventListener("change",onStatementFile);
+  el("btnPreview").addEventListener("click",async function(){
+    var text=el("stmtText").value;
+    if(!text.trim()){
+      el("stmtText").classList.add("invalid");
+      el("stmtError").classList.add("show");
+      el("stmtText").focus();
+      return;
+    }
+    el("stmtError").classList.remove("show");
+    el("stmtText").classList.remove("invalid");
+    var btn=el("btnPreview");
+    btn.disabled=true; btn.textContent="Matching…";
+    try{
+      /* PREVIEW ONLY — POST /api/admin/import never changes a status. */
+      var d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:text})});
+      state.stmtMatches=d.candidates||[];
+      renderStmtResults();
+    }catch(e){
+      var o=el("impout");
+      o.innerHTML='<div class="error-box">'+icon("alert")+'<span>'+esc(e.message)+'</span></div>';
+    }
+    btn.disabled=false; btn.textContent="Preview matches";
+  });
+  if(state.stmtMatches) renderStmtResults();
+}
+function showSrc(k){
+  var s=SRC[k],w=el("srcinfo");
+  if(!w) return;
+  w.innerHTML="";
+  var t=document.createElement("div"); t.className="srctitle"; t.textContent=s.title; w.appendChild(t);
+  var ol=document.createElement("ol"); ol.className="howto";
+  s.how.forEach(function(h){ var li=document.createElement("li"); li.textContent=h; ol.appendChild(li); });
+  w.appendChild(ol);
+  if(s.rows){
+    var cap=document.createElement("p"); cap.className="hint"; cap.style.margin="0 0 6px"; cap.textContent="Example receipt — format only, not a real payment:"; w.appendChild(cap);
+    var r=document.createElement("div"); r.className="receipt";
+    s.rows.forEach(function(p){
+      var row=document.createElement("div"); row.className="rrow";
+      var a=document.createElement("span"); a.textContent=p[0];
+      var b=document.createElement("b"); b.textContent=p[1];
+      row.appendChild(a); row.appendChild(b); r.appendChild(row);
+    });
+    w.appendChild(r);
+  }
+}
 async function pdfText(file){
- if(!window.pdfjsLib){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='/vendor/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF reader failed to load.'));document.head.append(s)})}
- pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
- const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
- if(pdf.numPages>50)throw new Error('LIMIT:This PDF has '+pdf.numPages+' pages — statements over 50 pages are not accepted. Please upload a shorter statement or use the Find box on the Students tab to approve this student instead.');
- const pages=[];
- for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();pages.push(...pageLines(tc))}
- return pages.join('\n')}
+  if(!window.pdfjsLib){
+    await new Promise(function(res,rej){
+      var s=document.createElement('script'); s.src=VENDOR+'pdf.min.js';
+      s.onload=res; s.onerror=function(){ rej(new Error('PDF reader failed to load.')); };
+      document.head.appendChild(s);
+    });
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc=VENDOR+'pdf.worker.min.js';
+  var pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+  if(pdf.numPages>50) throw new Error('LIMIT:This PDF has '+pdf.numPages+' pages — statements over 50 pages are not accepted. Please upload a shorter statement or use the search box on the Students tab to approve this student instead.');
+  var pages=[];
+  for(var p=1;p<=pdf.numPages;p++){
+    var pg=await pdf.getPage(p);
+    var tc=await pg.getTextContent();
+    pages.push.apply(pages,pageLines(tc));
+  }
+  return pages.join('\n');
+}
 function pageLines(tc){
- const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],str:i.str}));
- items.sort((a,b)=>b.y-a.y||a.x-b.x);
- const lines=[];let cur=[],lastY=null;
- for(const it of items){if(lastY===null||Math.abs(it.y-lastY)<=2){cur.push(it)}else{lines.push(cur);cur=[it]}lastY=it.y}
- if(cur.length)lines.push(cur);
- return lines.map(l=>l.sort((a,b)=>a.x-b.x).map(p=>p.str).join(' '))}
-$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
- const o=$('#impout');o.textContent='';$('#pdfprev').hidden=true;$('#preview').hidden=true;$('#prevtable').textContent='';$('#confirmout').textContent='';
- if(/\.pdf$/i.test(f.name)){
-  if(f.size>5*1024*1024){o.append(el('div','This PDF is larger than 5 MB. Please upload a smaller statement or use the Find box on the Students tab to approve this student instead.','msg err'));return}
-  try{const txt=await pdfText(f);
-   if(!txt.trim()){o.append(el('div','This PDF has no readable text — it may be a scanned image. Please use the Find box on the Students tab to approve this student instead.','msg err'));return}
-   $('#csv').value=txt;
-   const lines=txt.split('\n').filter(l=>l.trim());
-   const pv=$('#pdfprev');pv.hidden=false;pv.textContent=lines.slice(0,8).join('\n')+(lines.length>8?'\n… ('+lines.length+' lines read)':'');
-   setStep(3);
-  }catch(err){const m=String(err&&err.message||'');o.append(el('div',m.indexOf('LIMIT:')===0?m.slice(6):'Could not read this PDF. Please use the Find box on the Students tab to approve this student instead.','msg err'))}}
- else{$('#csv').value=await f.text()}};
-let previewCandidates=[];
-function renderPreview(cands){const P=$('#preview'),T=$('#prevtable');P.hidden=false;T.textContent='';previewCandidates=cands;
- const note=el('div',null,'msg good');note.append(el('b','Preview only — nothing has been approved yet. '));note.append(el('small','Review each match, tick the ones to approve (high-confidence matches are ticked by default), then confirm below with a reason.'));T.append(note);
- if(!cands.length){T.append(el('p','No matches found in this statement. Nothing to approve.','hint'));$('#confirmbox').hidden=true;return}
- $('#confirmbox').hidden=false;
- const tbl=document.createElement('table');tbl.style.cssText='width:100%;border-collapse:collapse;margin-top:1em;font-size:.9rem';
- const hr=document.createElement('tr');
- ['','Code','Name','Mobile','Category','Fee','Transaction ID','Amount','Name seen','Phone seen','Warnings','Confidence'].forEach(h=>{const th=document.createElement('th');th.textContent=h;th.style.cssText='text-align:left;padding:6px 4px;border-bottom:2px solid #999';hr.append(th)});
- const head=document.createElement('thead');head.append(hr);tbl.append(head);
- const body=document.createElement('tbody');
- cands.forEach(c=>{const tr=document.createElement('tr');
-  const tdChk=document.createElement('td');const cb=document.createElement('input');cb.type='checkbox';cb.dataset.id=c.id;cb.checked=c.confidence==='high';tdChk.append(cb);tr.append(tdChk);
-  [c.code,c.name,c.mobile,c.category,'Rs '+c.fee,c.txn,c.amount!=null?'Rs '+c.amount:'—',c.nameSeen?'Yes':'No',c.phoneSeen?'Yes':'No'].forEach(v=>{const td=document.createElement('td');td.textContent=v==null?'—':v;td.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';tr.append(td)});
-  const tdW=document.createElement('td');tdW.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';
-  if((c.warnings||[]).length){c.warnings.forEach(w=>{const s=el('span','⚠ '+w,'pill warn');s.style.margin='2px 2px 2px 0';tdW.append(s)})}else{tdW.textContent='—'}
-  tr.append(tdW);
-  const tdC=document.createElement('td');tdC.style.cssText='padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top';
-  tdC.append(el('span',String(c.confidence||'').toUpperCase(),'pill '+(c.confidence==='high'?'ok':c.confidence==='medium'?'warn':'bad')));tr.append(tdC);
-  body.append(tr)});
- tbl.append(body);T.append(tbl)}
-$('#imp').onclick=async()=>{const o=$('#impout');o.textContent='';$('#preview').hidden=true;$('#prevtable').textContent='';$('#confirmout').textContent='';$('#reason').value='';$('#confirmbox').hidden=false;
- try{const d=await api('/api/admin/import',{method:'POST',body:JSON.stringify({csv:$('#csv').value})});renderPreview(d.candidates||[])}catch(e){o.append(el('div',e.message,'msg err'))}};
-$('#confirm').onclick=async()=>{const o=$('#confirmout');o.textContent='';
- const reason=$('#reason').value.trim();
- if(!reason){o.append(el('div','A reason is required before confirming any approval.','msg err'));return}
- const ids=[...document.querySelectorAll('#prevtable input[type=checkbox]:checked')].map(c=>c.dataset.id);
- if(!ids.length){o.append(el('div','Tick at least one match to approve.','msg err'));return}
- try{const d=await api('/api/admin/confirm',{method:'POST',body:JSON.stringify({ids,reason})});
-  const m=el('div',null,'msg good');
-  (d.results||[]).forEach(r=>{const c=previewCandidates.find(x=>String(x.id)===String(r.id));const label=c?c.name+' ('+c.code+')':'ID '+r.id;
-   m.append(el('small',r.ok?'✓ Approved: '+label+' — pass code '+r.code:'✗ Failed: '+label+' — '+(r.error||'unknown error')))});
-  o.append(m);$('#preview').hidden=true;$('#prevtable').textContent='';$('#reason').value='';load()}catch(e){o.append(el('div',e.message,'msg err'))}};
-const SRC={
- easypaisa:{title:'Easypaisa receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the Easypaisa app.','Tap your profile picture, then Transaction History.','Tap the payment you received.','Copy the receipt text.','Tip: you can also download the e-statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','59096781046'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Ayesha Khan']]},
- jazzcash:{title:'JazzCash receipt',steps:['Choose source','Copy from app','Paste & match'],how:['Open the JazzCash app.','Go to My Account, then Transaction History.','Tap the payment you received.','Copy the details shown.','Tip: you can also download the statement PDF from the app and upload it below — its text is read automatically.'],rows:[['Transaction ID','123456789012'],['Amount','Rs 500'],['Date','01 Dec 2026'],['From','Bilal Ahmed']]},
- bank:{title:'Bank statement (CSV)',steps:['Choose source','Download CSV','Upload & match'],how:['Open your bank app and go to Statements.','Download the statement as a CSV file.','Upload it with Choose File below, or paste the rows in the box.','The transaction ID must be in the same row as the amount.'],rows:[['Date','01 Dec 2026'],['Description','IBFT 59096781046 Ayesha Khan'],['Amount','Rs 500'],['Balance','Rs 12,500']]}};
-function setStep(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('on',i<n))}
-function showSrc(k){document.querySelectorAll('.src').forEach(x=>x.classList.toggle('on',x.dataset.src===k));
- const s=SRC[k],w=$('#srcinfo');w.textContent='';
- document.querySelectorAll('.steps span').forEach((sp,i)=>{sp.textContent=s.steps[i]});
- const t=el('div',s.title,'srctitle');w.append(t);
- const ol=document.createElement('ol');ol.className='howto';s.how.forEach(h=>{const li=document.createElement('li');li.textContent=h;ol.append(li)});w.append(ol);
- if(s.rows){const r=el('div',null,'receipt');s.rows.forEach(p=>{const row=el('div',null,'rrow');row.append(el('span',p[0]),el('b',p[1]));r.append(row)});w.append(r)}}
-document.querySelectorAll('.src').forEach(b=>b.onclick=()=>{showSrc(b.dataset.src);setStep(2)});
-$('#csv').addEventListener('focus',()=>setStep(3));
-showSrc('easypaisa');
-if(token||key)load();
-</script></main></body></html>
+  var items=tc.items.filter(function(i){ return i.str&&i.str.trim(); }).map(function(i){ return {x:i.transform[4],y:i.transform[5],str:i.str}; });
+  items.sort(function(a,b){ return b.y-a.y||a.x-b.x; });
+  var lines=[],cur=[],lastY=null;
+  for(var k=0;k<items.length;k++){
+    var it=items[k];
+    if(lastY===null||Math.abs(it.y-lastY)<=2){ cur.push(it); }
+    else{ lines.push(cur); cur=[it]; }
+    lastY=it.y;
+  }
+  if(cur.length) lines.push(cur);
+  return lines.map(function(l){ return l.sort(function(a,b){ return a.x-b.x; }).map(function(p){ return p.str; }).join(' '); });
+}
+async function onStatementFile(e){
+  var f=e.target.files[0];
+  if(!f) return;
+  var o=el("impout"); o.innerHTML='';
+  el("pdfprev").hidden=true; el("stmtResults").innerHTML='';
+  state.stmtMatches=null;
+  if(/\.pdf$/i.test(f.name)){
+    if(f.size>5*1024*1024){
+      o.innerHTML='<div class="error-box">'+icon("alert")+'<span>This PDF is larger than 5 MB. Please upload a smaller statement or use the search box on the Students tab to approve this student instead.</span></div>';
+      return;
+    }
+    try{
+      var txt=await pdfText(f);
+      if(!txt.trim()){
+        o.innerHTML='<div class="error-box">'+icon("alert")+'<span>This PDF has no readable text — it may be a scanned image. Please use the search box on the Students tab to approve this student instead.</span></div>';
+        return;
+      }
+      el("stmtText").value=txt;
+      var lines=txt.split('\n').filter(function(l){ return l.trim(); });
+      var pv=el("pdfprev"); pv.hidden=false;
+      pv.textContent=lines.slice(0,8).join('\n')+(lines.length>8?'\n… ('+lines.length+' lines read)':'');
+    }catch(err){
+      var m=String(err&&err.message||'');
+      o.innerHTML='<div class="error-box">'+icon("alert")+'<span>'+esc(m.indexOf('LIMIT:')===0?m.slice(6):'Could not read this PDF. Please use the search box on the Students tab to approve this student instead.')+'</span></div>';
+    }
+  } else {
+    el("stmtText").value=await f.text();
+  }
+}
+/* Match cards from the server's preview candidates.
+   The import API returns only: id, code, name, mobile, category, fee,
+   txn, amount, nameSeen, phoneSeen, warnings[], confidence. It does NOT
+   return unmatched statement entries or the sender name/mobile strings,
+   so those cannot be shown. High-confidence matches are pre-checked;
+   anything with a warning is never pre-checked. */
+function renderStmtResults(){
+  var box=el("stmtResults");
+  if(!box) return;
+  var cands=state.stmtMatches||[];
+  if(!cands.length){
+    box.innerHTML='<div class="state-box"><div class="state-title">No matches found</div><p>No pending registration in this statement had both its transaction ID and an accepted fee. Nothing has been approved.</p></div>';
+    return;
+  }
+  function seenPill(seen){
+    return seen?'<span class="pill approved">Match</span>':'<span class="pill neutral">Not seen</span>';
+  }
+  var cards=cands.map(function(c,idx){
+    var warnHtml=(c.warnings||[]).map(function(w){
+      var text=(w==="CHECK SENDER")
+        ? "Sender check: neither the student name nor the student mobile appears in this statement entry. Check before approving."
+        : w;
+      return '<div class="warn-line">'+icon("alert")+'<span>'+esc(text)+'</span></div>';
+    }).join("");
+    var amountMismatch=(c.amount!=null && c.amount!==c.fee)
+      ? '<div class="warn-line">'+icon("alert")+'<span>Statement amount ('+fmtRs(c.amount)+') differs from the registration fee ('+fmtRs(c.fee)+'). This is an accepted fee for this registration — check before approving.</span></div>'
+      : "";
+    var okHtml=(c.confidence==="high" && !(c.warnings||[]).length && c.amount===c.fee)
+      ? '<div class="warn-line green">'+icon("check")+'<span>Exact match: transaction ID and fee both match this registration.</span></div>' : "";
+    var checked=(c.confidence==="high" && !(c.warnings||[]).length);
+    return '<div class="card match-card"><div class="match-head">'+
+      '<label class="match-check"><input type="checkbox" data-match="'+idx+'" '+(checked?"checked":"")+' aria-label="Select '+esc(c.name)+' for approval" /></label>'+
+      '<span class="match-name">'+esc(c.name)+'<span style="display:block;font-size:12px;color:var(--muted);font-weight:600;">'+esc(c.category||"")+' · '+esc(c.code||"")+'</span></span>'+
+      (c.confidence==="high"?'<span class="pill approved">ID + fee match</span>':'<span class="pill pending">Check needed</span>')+
+      '</div>'+
+      '<div class="match-grid">'+
+        '<span class="mg-k">Transaction ID</span><span class="mg-v mono">'+esc(c.txn||"")+'</span>'+
+        '<span class="mg-k">Registration fee</span><span class="mg-v num">'+fmtRs(c.fee)+'</span>'+
+        '<span class="mg-k">Statement amount</span><span class="mg-v num">'+(c.amount==null?"—":fmtRs(c.amount))+'</span>'+
+        '<span class="mg-k">Sender name</span><span class="mg-v">'+seenPill(c.nameSeen)+'</span>'+
+        '<span class="mg-k">Sender mobile</span><span class="mg-v">'+seenPill(c.phoneSeen)+'</span>'+
+      '</div>'+okHtml+amountMismatch+warnHtml+'</div>';
+  }).join("");
+  box.innerHTML =
+    '<div class="info-box" style="margin:0 0 12px;">'+icon("shield")+'<span><strong>Preview only.</strong> No registration has been approved or changed by this preview. Select the matches you have checked, then confirm below.</span></div>'+
+    '<h3 style="font-size:15.5px;font-weight:800;margin:0 0 10px;">Matches from '+esc(srcLabel())+' statement ('+cands.length+')</h3>'+
+    cards+
+    '<div class="summary-bar"><span><span class="sb-num num" id="selCount">0</span><span class="sb-label" style="display:block;">selected · <span id="selTotal">Rs 0</span></span></span>'+
+    '<button class="btn btn-gold btn-sm" id="btnBatchConfirm" type="button" style="min-height:46px;">Confirm selected approvals</button></div>'+
+    '<div id="batchResult"></div>';
+  var boxes=box.querySelectorAll("input[data-match]");
+  function refreshSummary(){
+    var count=0,total=0;
+    cands.forEach(function(c,i){
+      var cb=box.querySelector('input[data-match="'+i+'"]');
+      if(cb && cb.checked){ count++; total+=c.fee; }
+    });
+    el("selCount").textContent=count;
+    el("selTotal").textContent=fmtRs(total);
+    el("btnBatchConfirm").disabled=count===0;
+  }
+  for(var i=0;i<boxes.length;i++) boxes[i].addEventListener("change",refreshSummary);
+  refreshSummary();
+  el("btnBatchConfirm").addEventListener("click",function(){
+    var selected=[];
+    cands.forEach(function(c,i){
+      var cb=box.querySelector('input[data-match="'+i+'"]');
+      if(cb && cb.checked) selected.push(c);
+    });
+    var total=selected.reduce(function(sum,c){ return sum+c.fee; },0);
+    openModal(
+      '<h2>Confirm selected approvals</h2>'+
+      '<p class="modal-sub">You are about to approve <strong>'+selected.length+' registration'+(selected.length===1?"":"s")+'</strong> totalling <strong>'+fmtRs(total)+'</strong>, matched from the '+esc(srcLabel())+' statement. This is the only step that changes a status.</p>'+
+      '<div class="field"><label for="batchReason">Approval reason (required)</label>'+
+      '<textarea class="textarea" id="batchReason" rows="3" style="min-height:84px;" placeholder="e.g. Payments verified in the '+esc(srcLabel())+' account statement"></textarea>'+
+      '<div class="field-error" id="batchError">A reason is required before you can confirm.</div></div>'+
+      '<div class="modal-actions"><button class="btn btn-outline" id="batchCancel" type="button">Cancel</button>'+
+      '<button class="btn btn-teal" id="batchDo" type="button">Approve '+selected.length+' student'+(selected.length===1?"":"s")+'</button></div>'
+    );
+    el("batchCancel").addEventListener("click",closeModal);
+    el("batchDo").addEventListener("click",async function(){
+      var reason=el("batchReason").value.trim();
+      if(!reason){
+        el("batchReason").classList.add("invalid");
+        el("batchError").classList.add("show");
+        el("batchReason").focus();
+        return;
+      }
+      var btn=el("batchDo");
+      btn.disabled=true; btn.textContent="Approving…";
+      var ids=selected.map(function(c){ return c.id; });
+      try{
+        var d=await api('/api/admin/confirm',{method:'POST',body:JSON.stringify({ids:ids,reason:reason})});
+        closeModal();
+        var okN=0,failN=0,lines=[];
+        (d.results||[]).forEach(function(r){
+          var c=selected.find(function(x){ return String(x.id)===String(r.id); });
+          var label=c?c.name+' ('+c.code+')':'ID '+r.id;
+          if(r.ok){ okN++; lines.push('✓ Approved: '+label+' — pass code '+r.code); }
+          else { failN++; lines.push('✗ Failed: '+label+' — '+(r.error||'unknown error')); }
+        });
+        state.stmtMatches=null;
+        var rb=el("batchResult");
+        if(rb){
+          rb.innerHTML='<div class="'+(failN?'info-box':'success-box')+'">'+icon("check")+'<span><strong>'+okN+' approved'+(failN?', '+failN+' failed':'')+'.</strong><br/>'+esc(lines.join(' | '))+'</span></div>';
+        }
+        var sr=el("stmtResults");
+        if(sr){
+          var cards2=sr.querySelectorAll(".match-card");
+          for(var k=0;k<cards2.length;k++) cards2[k].style.display="none";
+          var sb=sr.querySelector(".summary-bar");
+          if(sb) sb.style.display="none";
+          var h=sr.querySelector("h3");
+          if(h) h.style.display="none";
+          var ib=sr.querySelector(".info-box");
+          if(ib) ib.style.display="none";
+        }
+        toast(okN+" approval(s) confirmed"+(failN?" — "+failN+" failed":""), failN>0);
+        resetCaches();
+        try{ await loadStats(); }catch(e){}
+        await loadFilter();
+        var cr=document.querySelector('.total-card');
+        if(cr) cr.outerHTML=countersHtml();
+      }catch(e){
+        btn.disabled=false; btn.textContent="Approve "+selected.length+" student"+(selected.length===1?"":"s");
+        var eb=el("batchError");
+        eb.textContent=e.message;
+        eb.classList.add("show");
+      }
+    });
+  });
+}
+
+/* ---------------- Backup ---------------- */
+function renderBackup(){
+  var main=el("mainArea");
+  if(!main) return;
+  var total=totalCount();
+  main.innerHTML =
+    '<h2 class="section-title">Backup</h2><div class="gold-rule"></div>'+
+    '<p class="section-sub">Download every registration as a CSV file that opens in Excel or Google Sheets. Keep the file somewhere safe — it contains personal details.</p>'+
+    '<div class="card backup-hero">'+
+      '<div class="m-label" style="font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);">Total registrations</div>'+
+      '<div class="big-num num">'+total+' students</div>'+
+      '<p style="margin:6px 0 0;font-size:13.5px;color:var(--muted);">Fields: registration code, name, mobile, email, category, institution, city, province, gender, CNIC, fee, period, status, transaction ID, payment method, matched statement, note, registered date, decision date, decided by, gate entry.</p>'+
+    '</div>'+
+    '<button class="btn btn-navy btn-block" id="btnCsv" type="button">'+icon("download")+'Download all registrations (CSV)</button>'+
+    '<div id="csvResult"></div>'+
+    '<div class="info-box">'+icon("shield")+'<span>The export includes all registrations — pending, approved and rejected — as stored on the server.</span></div>';
+  el("btnCsv").addEventListener("click",async function(){
+    var btn=el("btnCsv");
+    btn.disabled=true; btn.textContent="Preparing backup…";
+    try{
+      var r=await fetch(API+'/api/admin/export',{headers:authHeaders()});
+      if(!r.ok) throw new Error('Backup failed ('+r.status+')');
+      var text=await r.text();
+      var d=new Date();
+      var fname="NNC2027-registrations-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".csv";
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));
+      a.download=fname;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+      var hc=r.headers.get('x-exported-rows');
+      var n=hc!=null?parseInt(hc,10):NaN;
+      if(isNaN(n)){ var lines=text.split('\n').filter(function(l){ return l.trim(); }); n=Math.max(0,lines.length-1); }
+      var incomplete=r.headers.get('x-export-incomplete')==='true';
+      el("csvResult").innerHTML='<div class="'+(incomplete?'info-box':'success-box')+'">'+icon("check")+'<span><strong>Backup downloaded.</strong> File <span class="mono">'+esc(fname)+'</span> with '+n+' registration'+(n===1?"":"s")+' was saved to your device.'+(incomplete?' <strong>Warning: the export stopped at the server limit, so this backup is NOT complete.</strong>':'')+'</span></div>';
+      toast("CSV backup downloaded");
+    }catch(e){
+      el("csvResult").innerHTML='<div class="error-box">'+icon("alert")+'<span>'+esc(e.message)+'</span></div>';
+    }
+    btn.disabled=false; btn.innerHTML=icon("download")+'Download all registrations (CSV)';
+  });
+}
+
+/* ---------------- Graphs ---------------- */
+async function loadStats(){
+  statsData=await api('/api/admin/stats');
+  return statsData;
+}
+function renderGraphs(){
+  var main=el("mainArea");
+  if(!main) return;
+  if(!statsData){
+    main.innerHTML =
+      '<h2 class="section-title">Graphs</h2><div class="gold-rule"></div>'+
+      '<div class="state-box"><div class="spinner" aria-hidden="true"></div><div class="state-title">Loading graphs…</div><p>Fetching the last 30 days.</p></div>';
+    loadStats().then(function(){ if(state.section==="graphs") renderGraphs(); })
+      .catch(function(e){
+        if(state.section!=="graphs") return;
+        el("mainArea").innerHTML =
+          '<h2 class="section-title">Graphs</h2><div class="gold-rule"></div>'+
+          '<div class="error-box">'+icon("alert")+'<span>'+esc(e.message)+'</span></div>';
+      });
+    return;
+  }
+  var days=statsData.days||[];
+  var totRegs=days.reduce(function(s,d){ return s+(d.registrations||0); },0);
+  var totAppr=days.reduce(function(s,d){ return s+(d.approved||0); },0);
+  var totMoney=days.reduce(function(s,d){ return s+(d.amount||0); },0);
+  var first=days[0], last=days[days.length-1];
+  var rangeLabel=(first&&last)?(fmtDateLong(first.date)+" to "+fmtDateLong(last.date)):"last 30 days";
+  var cats=statsData.byCategory||[];
+  var provs=statsData.byProvince||[];
+  var catMax=Math.max.apply(null,[1].concat(cats.map(function(c){ return c.n||0; })));
+  var catRows=cats.length?cats.map(function(c){
+    return '<div class="bar-row"><span class="br-label">'+esc(c.category||"—")+'</span><span class="br-track"><span class="br-fill" style="display:block;width:'+Math.round((c.n||0)/catMax*100)+'%;"></span></span><span class="br-val num">'+(c.n||0)+'<span class="br-amt num">'+fmtRs(c.amount||0)+'</span></span></div>';
+  }).join(""):'<p class="hint">No registrations yet.</p>';
+  var provMax=Math.max.apply(null,[1].concat(provs.map(function(c){ return c.n||0; })));
+  var provRows=provs.length?provs.map(function(c){
+    return '<div class="bar-row"><span class="br-label">'+esc(c.province||"—")+'</span><span class="br-track"><span class="br-fill teal" style="display:block;width:'+Math.round((c.n||0)/provMax*100)+'%;"></span></span><span class="br-val num">'+(c.n||0)+'</span></div>';
+  }).join(""):'<p class="hint">No registrations yet.</p>';
+  main.innerHTML =
+    '<div style="display:flex;align-items:flex-start;gap:10px;"><span style="flex:1;min-width:0;"><h2 class="section-title">Graphs</h2><div class="gold-rule"></div></span>'+
+    '<span class="period-pill">'+icon("calendar")+'Last 30 days</span></div>'+
+    '<p class="section-sub">Registration activity from '+esc(rangeLabel)+'.</p>'+
+    '<div class="metric hero-metric"><span style="flex:1;min-width:0;"><span class="m-label" style="display:block;">Money collected — 30 days</span><span class="m-num num" style="display:block;">'+fmtRs(totMoney)+'</span><span class="m-sub" style="display:block;">from '+totAppr+' approvals</span></span>'+icon("chart")+'</div>'+
+    '<div class="metric-grid">'+
+      '<div class="card metric"><div class="m-label">Registrations</div><div class="m-num num">'+totRegs+'</div><div class="m-sub">last 30 days</div></div>'+
+      '<div class="card metric"><div class="m-label">Approvals</div><div class="m-num num">'+totAppr+'</div><div class="m-sub">last 30 days</div></div>'+
+      '<div class="card metric"><div class="m-label">Still pending</div><div class="m-num num">'+counts.pending.n+'</div><div class="m-sub">right now</div></div>'+
+    '</div>'+
+    '<div class="card chart-card"><h3>Daily activity</h3><p class="chart-sub">One dot per day for the last 30 days. Tap a metric to switch the chart.</p>'+
+      '<div class="chart-toggle" role="group" aria-label="Chart metric">'+
+        '<button type="button" data-metric="regs" class="'+(state.chartMetric==="regs"?"active":"")+'">Registrations</button>'+
+        '<button type="button" data-metric="approvals" class="'+(state.chartMetric==="approvals"?"active":"")+'">Approvals</button>'+
+        '<button type="button" data-metric="money" class="'+(state.chartMetric==="money"?"active":"")+'">Money (Rs)</button>'+
+      '</div>'+
+      '<div id="chartArea"></div>'+
+      '<div class="legend"><span><span class="dot" style="background:var(--navy);"></span><span id="legendMain">Registrations per day</span></span><span><span class="dot" style="background:var(--teal);"></span>Best day highlighted</span></div>'+
+    '</div>'+
+    '<div class="card chart-card"><h3>Totals by category</h3><p class="chart-sub">Registrations and approved amounts.</p>'+catRows+'</div>'+
+    '<div class="card chart-card"><h3>Totals by province</h3><p class="chart-sub">All registrations by province.</p>'+provRows+'</div>'+
+    '<div class="success-box" style="margin-bottom:8px;">'+icon("check")+'<span><strong>30-day summary:</strong> '+totRegs+' registrations, '+totAppr+' approvals and '+fmtRs(totMoney)+' collected between '+esc(rangeLabel)+'.</span></div>';
+  drawChart();
+  var tgl=main.querySelectorAll(".chart-toggle button");
+  for(var i=0;i<tgl.length;i++){
+    tgl[i].addEventListener("click",function(){
+      state.chartMetric=this.getAttribute("data-metric");
+      var all=main.querySelectorAll(".chart-toggle button");
+      for(var j=0;j<all.length;j++) all[j].classList.toggle("active",all[j]===this);
+      drawChart();
+    });
+  }
+}
+function drawChart(){
+  var area=el("chartArea");
+  if(!area || !statsData) return;
+  var metric=state.chartMetric;
+  var labels={regs:"Registrations per day",approvals:"Approvals per day",money:"Money collected per day (Rs)"};
+  var days=statsData.days||[];
+  var field=metric==="regs"?"registrations":(metric==="approvals"?"approved":"amount");
+  var values=days.map(function(d){ return d[field]||0; });
+  var max=Math.max.apply(null,[0].concat(values));
+  var W=340,H=150,base=122,topPad=16;
+  var bw=values.length?W/values.length: W;
+  var bestIdx=values.indexOf(max);
+  function yOf(v){ return max ? base-(v/max)*(base-topPad) : base; }
+  function fmtTick(v){ return metric==="money" ? fmtRs(v) : String(v); }
+  var mid=Math.round(max/2);
+  var ticks=[0];
+  if(mid>0 && mid<max) ticks.push(mid);
+  if(max>0) ticks.push(max);
+  var grid="";
+  ticks.forEach(function(t){
+    var y=yOf(t);
+    grid+='<line x1="0" y1="'+y.toFixed(1)+'" x2="'+W+'" y2="'+y.toFixed(1)+'" stroke="var(--border)" stroke-width="1"/>'+
+      '<text x="0" y="'+(y+3).toFixed(1)+'" font-size="10" fill="var(--faint)">'+fmtTick(t)+'</text>';
+  });
+  var pts="", dots="";
+  values.forEach(function(v,i){
+    var x=(i*bw)+bw/2, y=yOf(v);
+    pts+=(i===0?"":" ")+x.toFixed(1)+","+y.toFixed(1);
+    var r=i===bestIdx?4:3, fill=i===bestIdx?"#0F766E":"#17416B";
+    dots+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r+'" fill="'+fill+'"><title>'+fmtDay(days[i].date)+": "+(metric==="money"?fmtRs(v):v)+'</title></circle>';
+  });
+  var unit=metric==="money"?"":(metric==="regs"?" registrations":" approvals");
+  var firstL=days.length?fmtDay(days[0].date):"";
+  var midL=days.length>15?fmtDay(days[15].date):"";
+  var lastL=days.length?fmtDay(days[days.length-1].date):"";
+  var bestL=days.length&&bestIdx>=0?fmtDay(days[bestIdx].date):"";
+  var svg='<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+labels[metric]+' line chart for the last 30 days">'+
+    grid+
+    '<polyline points="'+pts+'" fill="none" stroke="#17416B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+    dots+
+    '<text x="0" y="'+(H-12)+'" font-size="10" fill="var(--faint)">'+firstL+'</text>'+
+    '<text x="'+(W/2)+'" y="'+(H-12)+'" font-size="10" fill="var(--faint)" text-anchor="middle">'+midL+'</text>'+
+    '<text x="'+W+'" y="'+(H-12)+'" font-size="10" fill="var(--faint)" text-anchor="end">'+lastL+'</text>'+
+    '<text x="0" y="'+(H-1)+'" font-size="9.5" fill="var(--faint)">Best day: '+bestL+' — '+(metric==="money"?fmtRs(max):max+unit)+'</text>'+
+  '</svg>';
+  area.innerHTML=svg;
+  var lm=el("legendMain");
+  if(lm) lm.textContent=labels[metric];
+}
+
+/* ---------------- Init ---------------- */
+/* Auto-login only when a previous login stored the name + role as well as
+   the session: without the stored role a view-only session could be
+   mistaken for an admin session. Otherwise the key is asked again. */
+if((token||key) && who && sessionStorage.getItem('r')){
+  state.loggedIn=true;
+  enterApp();
+} else {
+  clearSession();
+  renderLogin();
+}
+
+</script>
+</body>
+</html>
