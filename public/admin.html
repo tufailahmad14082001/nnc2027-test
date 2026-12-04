@@ -301,7 +301,6 @@
   .dc-txn>svg{width:18px;height:18px;flex:0 0 auto;color:var(--navy);margin-top:2px;}
   @media (prefers-color-scheme: dark){.dc-txn>svg{color:#CFE0EE;}}
   .dc-txn-line{display:flex;align-items:baseline;font-size:13px;line-height:1.5;min-width:0;}
-  .dc-txn-sep{flex:0 0 auto;}
   .dc-match{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;margin-top:2px;}
   .dc-check{
     width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;
@@ -1063,7 +1062,8 @@ function openDetail(s){
       '<div class="dc-txn">'+icon("file")+
         '<div style="min-width:0;">'+
           '<div class="dc-txn-line">Transaction ID: <b>'+esc(s.txn_id||"")+'</b></div>'+
-          '<div class="dc-match">Fee: <b>'+fmtRs(s.fee)+(s.period?" ("+esc(s.period)+")":"")+'</b><span class="dc-txn-sep"> | </span>Matched Statement: '+(isMatched?'<b>Yes</b><span class="dc-check">'+icon("check")+'</span>':'<b>No</b>')+'</div>'+
+          '<div class="dc-txn-line">Fee: <b>'+fmtRs(s.fee)+(s.period?" ("+esc(s.period)+")":"")+'</b></div>'+
+          '<div class="dc-match">Matched Statement: '+(isMatched?'<b>Yes</b><span class="dc-check">'+icon("check")+'</span>':'<b>No</b>')+'</div>'+
           (isMatched?'<div class="dc-decided" style="margin-top:2px;">'+esc(s.matched_line)+'</div>':"")+
         '</div>'+
       '</div>'+
