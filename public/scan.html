@@ -43,6 +43,7 @@
 .sc-res button.ok:hover{background:#0B5E58;border-color:#0B5E58}
 .sc-res button.bad{background:#fff;border:1px solid #C62828;color:#C62828}
 .sc-res button.bad:hover{background:#FDECEA}
+.man-err{color:#C62828;font-weight:700;margin:8px 0 0;font-size:.95rem}
 </style>
 <script src="/vendor/html5-qrcode.min.js"></script></head><body><main>
 <header class="top">
@@ -75,7 +76,7 @@
     <button id="backCam" class="sec">Back</button>
   </div>
   <div id="manMode" hidden>
-    <div class="card flat"><label for="man">Type the pass code</label><input id="man" autocapitalize="characters"><p class="key-hint">Enter the code from the pass, e.g. NNC27-XXXXXXXXXX:AB12CD34</p><button id="chk" class="sec">Check code</button></div>
+    <div class="card flat"><label for="man">Type the pass code</label><input id="man" autocapitalize="characters"><p class="key-hint">Enter the code from the pass, e.g. NNC27-XXXXXXXXXX:AB12CD34</p><p id="manErr" class="man-err" hidden>Please enter the pass code first.</p><button id="chk" class="sec">Check code</button></div>
     <button id="backMan" class="sec">Back</button>
   </div>
   <div id="res" aria-live="polite"></div>
@@ -120,7 +121,7 @@ async function check(token){if(busy)return;busy=true;lastCode=String(token||'').
  catch{const r=$('#res');r.textContent='';const c=document.createElement('div');c.className='sc-res';const s=document.createElement('p');s.className='sc-status bad';s.textContent='No connection';c.append(s);const p=document.createElement('p');p.className='sc-sub';p.textContent='Check the internet and try again.';c.append(p);r.append(c)}
  setTimeout(()=>busy=false,2500)}
 let scanner=null;
-function showChoice(){$('#choice').hidden=false;$('#camMode').hidden=true;$('#manMode').hidden=true}
+function showChoice(){$('#choice').hidden=false;$('#camMode').hidden=true;$('#manMode').hidden=true;$('#res').textContent='';$('#manErr').hidden=true}
 async function stopCamera(){if(!scanner)return;try{await scanner.stop();await scanner.clear()}catch{}scanner=null}
 function startCamera(){scanner=new Html5Qrcode('reader');scanner.start({facingMode:'environment'},{fps:10,qrbox:240},t=>check(t)).catch(()=>{$('#res').textContent='Camera blocked. Allow camera access or go back and enter the code manually.'})}
 $('#in').onclick=()=>{key=$('#key').value;document.body.classList.add('scan-on');$('#login').hidden=true;$('#app').hidden=false;showChoice()};
@@ -128,5 +129,6 @@ $('#modeCam').onclick=()=>{$('#choice').hidden=true;$('#camMode').hidden=false;s
 $('#modeMan').onclick=()=>{$('#choice').hidden=true;$('#manMode').hidden=false};
 $('#backCam').onclick=async()=>{await stopCamera();showChoice()};
 $('#backMan').onclick=()=>showChoice();
-$('#chk').onclick=()=>check($('#man').value);
+$('#chk').onclick=()=>{const v=$('#man').value.trim();if(!v){$('#res').textContent='';$('#manErr').hidden=false;$('#man').focus();return}$('#manErr').hidden=true;check(v)};
+$('#man').addEventListener('input',()=>{$('#manErr').hidden=true});
 </script></main></body></html>
